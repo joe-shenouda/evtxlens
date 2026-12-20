@@ -1,0 +1,30 @@
+name: CI — Core Tests, CLI & GPUI Desktop Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  core-and-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test -p evtx-core -p evtx-cli
+      - run: cargo build --release -p evtx-cli
+
+  gpui-desktop-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-xkb-dev libx11-dev libx11-xcb-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libvulkan-dev libegl1-mesa-dev libgl1-mesa-dev pkg-config
+      - run: cargo check -p evtx-ui

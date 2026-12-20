@@ -1,0 +1,462 @@
+use evtx_core::analysis::{
+    build_process_tree, extract_iocs_from_events, query_events, summarize_events,
+};
+use evtx_core::discover_evtx_files;
+use evtx_core::model::{EventRecord, PresetFilter, Severity};
+use evtx_core::reader::normalize_event_json;
+use evtx_core::sigma::{parse_sigma_yaml, run_sigma_rules};
+use serde_json::json;
+use std::collections::BTreeMap;
+use std::fs;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn manual_event(
+    record_id: u64,
+    event_id: u32,
+    level: Severity,
+    data: &[(&str, &str)],
+) -> EventRecord {
+    let event_data: BTreeMap<String, String> = data
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect();
+    let user = data
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("User"))
+        .map(|(_, v)| (*v).to_string())
+        .unwrap_or_default();
+    EventRecord {
+        record_id,
+        timestamp: format!("2026-12-20T09:00:{record_id:02}Z"),
+        event_id,
+        level,
+        channel: "Test".to_string(),
+        provider: "TestProvider".to_string(),
+        computer: "HOST".to_string(),
+        user,
+        summary: format!("event {event_id}"),
+        event_data,
+    }
+}
+
+#[test]
+fn normalizes_events_builds_process_tree_matches_sigma_and_defangs_iocs() {
+    let parent_json = json!({
+        "Event": {
+            "System": {
+                "Provider": { "#attributes": { "Name": "Microsoft-Windows-Sysmon" } },
+                "EventID": 1,
+                "Level": 4,
+                "TimeCreated": { "#attributes": { "SystemTime": "2026-12-20T09:00:00Z" } },
+                "Channel": "Microsoft-Windows-Sysmon/Operational",
+                "Computer": "WKSTN-01"
+            },
+            "EventData": {
+                "ProcessGuid": "{A1}",
+                "ParentProcessGuid": "{ROOT}",
+                "ProcessId": "1000",
+                "ParentProcessId": "400",
+                "Image": "C:\\Windows\\System32\\cmd.exe",
+                "CommandLine": "cmd.exe /c start",
+                "User": "CORP\\alice"
+            }
+        }
+    });
+
+    let child_json = json!({
+        "Event": {
+            "System": {
+                "Provider": { "#attributes": { "Name": "Microsoft-Windows-Sysmon" } },
+                "EventID": 1,
+                "Level": 2,
+                "TimeCreated": { "#attributes": { "SystemTime": "2026-12-20T09:00:05Z" } },
+                "Channel": "Microsoft-Windows-Sysmon/Operational",
+                "Computer": "WKSTN-01"
+            },
+            "EventData": {
+                "ProcessGuid": "{B2}",
+                "ParentProcessGuid": "{A1}",
+                "ProcessId": "2044",
+                "ParentProcessId": "1000",
+                "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "CommandLine": "powershell.exe -EncodedCommand SQBFAFgA 203.0.113.55",
+                "User": "CORP\\alice"
+            }
+        }
+    });
+
+    let dns_json = json!({
+        "Event": {
+            "System": {
+                "Provider": { "#attributes": { "Name": "Microsoft-Windows-Sysmon" } },
+                "EventID": 22,
+                "Level": 4,
+                "TimeCreated": { "#attributes": { "SystemTime": "2026-12-20T09:00:08Z" } },
+                "Channel": "Microsoft-Windows-Sysmon/Operational",
+                "Computer": "WKSTN-01"
+            },
+            "EventData": {
+                "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "QueryName": "stage2.example.invalid"
+            }
+        }
+    });
+
+    let events = vec![
+        normalize_event_json(1, "", &parent_json),
+        normalize_event_json(2, "", &child_json),
+        normalize_event_json(3, "", &dns_json),
+    ];
+
+    // 1. Summary & Preset filtering
+    let sum = summarize_events("test.evtx", &events, 12);
+    assert_eq!(sum.total_events, 3);
+    assert_eq!(
+        query_events(&events, PresetFilter::SysmonCore, None, None, true).len(),
+        3
+    );
+    assert_eq!(
+        query_events(&events, PresetFilter::HighSeverity, None, None, true).len(),
+        1
+    );
+
+    // 2. Process tree links child {B2} under parent {A1}
+    let tree = build_process_tree(&events);
+    assert_eq!(tree.len(), 1);
+    assert_eq!(tree[0].process_key, "{A1}");
+    assert_eq!(tree[0].children.len(), 1);
+    assert_eq!(tree[0].children[0].process_key, "{B2}");
+
+    // 3. Sigma YAML rule detection
+    let rule = parse_sigma_yaml(
+        r#"
+title: Encoded PowerShell
+id: rule-001
+level: high
+detection:
+  selection:
+    Image|endswith: '\powershell.exe'
+    CommandLine|contains: '-EncodedCommand'
+  condition: selection
+"#,
+    )
+    .unwrap();
+    let hits = run_sigma_rules(&events, &[rule]);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].record_id, 2);
+
+    // 4. IOC extraction & defanging
+    let iocs = extract_iocs_from_events(&events, true);
+    assert!(iocs.ipv4.contains(&"203[.]0[.]113[.]55".to_string()));
+    assert!(iocs
+        .domains
+        .contains(&"stage2[.]example[.]invalid".to_string()));
+}
+
+#[test]
+fn presets_filters_and_text_queries_work_together() {
+    let events = vec![
+        manual_event(
+            1,
+            4688,
+            Severity::Info,
+            &[("User", "alice"), ("CommandLine", "powershell.exe -NoP")],
+        ),
+        manual_event(
+            2,
+            4625,
+            Severity::Warning,
+            &[("User", "bob"), ("IpAddress", "203.0.113.55")],
+        ),
+        manual_event(3, 4720, Severity::Error, &[("TargetUserName", "mallory")]),
+        manual_event(4, 1102, Severity::Critical, &[("SubjectUserName", "admin")]),
+        manual_event(
+            5,
+            3,
+            Severity::Info,
+            &[("User", "alice"), ("DestinationIp", "203.0.113.55")],
+        ),
+    ];
+
+    let process = query_events(&events, PresetFilter::ProcessCreation, None, None, true);
+    assert_eq!(process.len(), 1);
+    assert_eq!(process[0].event_id, 4688);
+
+    let logons = query_events(&events, PresetFilter::Logons, None, None, true);
+    assert_eq!(logons.len(), 1);
+    assert_eq!(logons[0].event_id, 4625);
+
+    let persistence = query_events(&events, PresetFilter::Persistence, None, None, true);
+    assert_eq!(persistence.len(), 2);
+    assert_eq!(
+        persistence[0].event_id, 1102,
+        "critical events sort before errors"
+    );
+    assert_eq!(persistence[1].event_id, 4720);
+
+    let high = query_events(&events, PresetFilter::HighSeverity, None, None, true);
+    assert_eq!(high.len(), 2);
+    assert_eq!(high[0].level, Severity::Critical);
+
+    let text = query_events(&events, PresetFilter::All, None, Some("POWERSHELL"), true);
+    assert_eq!(text.len(), 1);
+    assert_eq!(text[0].event_id, 4688);
+
+    let text_ip = query_events(
+        &events,
+        PresetFilter::All,
+        Some(3),
+        Some("203.0.113.55"),
+        true,
+    );
+    assert_eq!(text_ip.len(), 1);
+    assert_eq!(text_ip[0].event_id, 3);
+
+    assert!(PresetFilter::from_name("sysmon").is_some());
+    assert!(PresetFilter::from_name("not-a-preset").is_none());
+
+    let summary = summarize_events("synthetic.evtx", &events, 1);
+    assert_eq!(summary.total_events, 5);
+    assert_eq!(summary.time_start, "2026-12-20T09:00:01Z");
+    assert_eq!(summary.time_end, "2026-12-20T09:00:05Z");
+    assert_eq!(summary.severity_counts.get("CRITICAL"), Some(&1));
+    assert_eq!(summary.severity_counts.get("INFO"), Some(&2));
+}
+
+#[test]
+fn sigma_supports_all_modifier_and_filters() {
+    let base = manual_event(
+        1,
+        1,
+        Severity::Info,
+        &[
+            (
+                "Image",
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            ),
+            ("CommandLine", "powershell.exe -NoP -enc SQBFAFgA"),
+            ("User", "CORP\\alice"),
+        ],
+    );
+    let filtered_user = manual_event(
+        2,
+        1,
+        Severity::Info,
+        &[
+            (
+                "Image",
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            ),
+            ("CommandLine", "powershell.exe -NoP -enc SQBFAFgA"),
+            ("User", "CORP\\svc_backup"),
+        ],
+    );
+    let missing_all_pattern = manual_event(
+        3,
+        1,
+        Severity::Info,
+        &[
+            (
+                "Image",
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            ),
+            ("CommandLine", "powershell.exe -enc SQBFAFgA"),
+            ("User", "CORP\\alice"),
+        ],
+    );
+
+    let rule = parse_sigma_yaml(
+        r#"
+title: Hidden Encoded PowerShell
+id: rule-002
+level: high
+detection:
+  selection:
+    Image|endswith:
+      - '\powershell.exe'
+      - '\pwsh.exe'
+    CommandLine|contains|all:
+      - '-enc'
+      - '-NoP'
+  filter_service_account:
+    User|contains: 'svc_'
+  condition: selection and not filter
+"#,
+    )
+    .unwrap();
+
+    assert_eq!(rule.level, "HIGH");
+    assert_eq!(rule.selections.len(), 2);
+    let hits = run_sigma_rules(&[base, filtered_user, missing_all_pattern], &[rule]);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].record_id, 1);
+    assert_eq!(hits[0].rule_id, "rule-002");
+
+    let channel_rule = parse_sigma_yaml(
+        r#"
+title: Channel Match
+detection:
+  selection:
+    Channel: 'Test'
+    Provider_Name|startswith: 'Test'
+  condition: selection
+"#,
+    )
+    .unwrap();
+    assert_eq!(channel_rule.level, "MEDIUM");
+    assert_eq!(channel_rule.id, "Channel Match");
+    assert_eq!(
+        run_sigma_rules(&[manual_event(9, 99, Severity::Info, &[])], &[channel_rule]).len(),
+        1
+    );
+}
+
+#[test]
+fn process_tree_links_security_4688_and_keeps_orphans_as_roots() {
+    let parent = manual_event(
+        1,
+        4688,
+        Severity::Info,
+        &[
+            ("NewProcessId", "0x100"),
+            ("NewProcessName", "C:\\Windows\\System32\\cmd.exe"),
+            ("ProcessId", "0x50"),
+            ("CommandLine", "cmd.exe /c powershell.exe"),
+            ("User", "CORP\\alice"),
+        ],
+    );
+    let child = manual_event(
+        2,
+        4688,
+        Severity::Info,
+        &[
+            ("NewProcessId", "0x200"),
+            (
+                "NewProcessName",
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            ),
+            ("ProcessId", "0x100"),
+            ("CommandLine", "powershell.exe -NoP"),
+            ("User", "CORP\\alice"),
+        ],
+    );
+    let orphan = manual_event(
+        3,
+        4688,
+        Severity::Info,
+        &[
+            ("NewProcessId", "0x300"),
+            ("NewProcessName", "C:\\Windows\\System32\\whoami.exe"),
+            ("ProcessId", "0x999"),
+            ("CommandLine", "whoami"),
+            ("User", "CORP\\bob"),
+        ],
+    );
+
+    let tree = build_process_tree(&[parent, child, orphan]);
+    assert_eq!(tree.len(), 2);
+    assert_eq!(tree[0].process_key, "HOST:0x100");
+    assert_eq!(tree[0].pid, "0x100");
+    assert_eq!(tree[0].image, "C:\\Windows\\System32\\cmd.exe");
+    assert_eq!(tree[0].children.len(), 1);
+    assert_eq!(tree[0].children[0].process_key, "HOST:0x200");
+    assert_eq!(tree[0].children[0].parent_key, "HOST:0x100");
+    assert!(tree[0].children[0].image.ends_with("powershell.exe"));
+    assert_eq!(tree[1].process_key, "HOST:0x300");
+    assert!(tree[1].children.is_empty());
+}
+
+#[test]
+fn ioc_extraction_filters_internal_ips_dedups_and_supports_raw_mode() {
+    let sha_upper = "ABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789";
+    let sha_lower = sha_upper.to_ascii_lowercase();
+    let events = vec![
+        manual_event(
+            1,
+            3,
+            Severity::Info,
+            &[
+                (
+                    "DestinationIp",
+                    "8.8.8.8 10.0.0.5 172.20.1.1 192.168.1.10 127.0.0.1 169.254.1.2 224.0.0.1",
+                ),
+                (
+                    "CommandLine",
+                    "fetch http://c2.example.org/payload. from 203.0.113.9:443 and 8.8.8.8",
+                ),
+                ("DuplicateUrl", "http://c2.example.org/payload"),
+                ("Hash", sha_upper),
+            ],
+        ),
+        manual_event(
+            2,
+            22,
+            Severity::Info,
+            &[("QueryName", "Sub.Evil.Test"), ("Note", "not-a-domain")],
+        ),
+    ];
+
+    let defanged = extract_iocs_from_events(&events, true);
+    assert_eq!(defanged.ipv4, vec!["203[.]0[.]113[.]9", "8[.]8[.]8[.]8"]);
+    assert_eq!(
+        defanged.domains,
+        vec!["c2[.]example[.]org", "sub[.]evil[.]test"]
+    );
+    assert_eq!(defanged.urls, vec!["hxxp://c2[.]example[.]org/payload"]);
+    assert_eq!(defanged.sha256, vec![sha_lower.clone()]);
+    assert_eq!(
+        defanged.total,
+        defanged.ipv4.len() + defanged.domains.len() + defanged.urls.len() + defanged.sha256.len()
+    );
+
+    let raw = extract_iocs_from_events(&events, false);
+    assert_eq!(raw.ipv4, vec!["203.0.113.9", "8.8.8.8"]);
+    assert_eq!(raw.domains, vec!["c2.example.org", "sub.evil.test"]);
+    assert_eq!(raw.urls, vec!["http://c2.example.org/payload"]);
+    assert_eq!(raw.sha256, vec![sha_lower]);
+    assert_eq!(raw.total, 6);
+
+    let https = manual_event(
+        3,
+        22,
+        Severity::Info,
+        &[("Url", "https://stage3.example.net/a")],
+    );
+    let https_iocs = extract_iocs_from_events(&[https], true);
+    assert_eq!(https_iocs.urls, vec!["hxxps://stage3[.]example[.]net/a"]);
+}
+
+#[test]
+fn discover_evtx_files_finds_nested_logs_and_skips_build_dirs() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        std::env::temp_dir().join(format!("evtxlens-discover-{}-{unique}", std::process::id()));
+    fs::create_dir_all(root.join("nested")).unwrap();
+    fs::create_dir_all(root.join("target")).unwrap();
+    fs::create_dir_all(root.join(".git")).unwrap();
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    fs::write(root.join("a.evtx"), b"x").unwrap();
+    fs::write(root.join("nested").join("b.EVTX"), b"x").unwrap();
+    fs::write(root.join("nested").join("notes.txt"), b"x").unwrap();
+    fs::write(root.join("target").join("skip.evtx"), b"x").unwrap();
+    fs::write(root.join(".git").join("skip.evtx"), b"x").unwrap();
+    fs::write(root.join("node_modules").join("skip.evtx"), b"x").unwrap();
+
+    let files = discover_evtx_files(&root);
+    let names: Vec<String> = files
+        .iter()
+        .map(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_ascii_lowercase()
+        })
+        .collect();
+    assert_eq!(names, vec!["a.evtx".to_string(), "b.evtx".to_string()]);
+    assert!(discover_evtx_files(&root.join("missing")).is_empty());
+
+    let _ = fs::remove_dir_all(&root);
+}
