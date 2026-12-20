@@ -1,0 +1,17 @@
+title: Service Control Manager Spawning Shell Interpreter
+id: 6d1a4f02-2c31-4a7b-9e10-100000000012
+level: high
+description: Detects services.exe or PsExec service launching an interactive shell.
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith:
+      - '\services.exe'
+      - '\PSEXESVC.exe'
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+  condition: selection

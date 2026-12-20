@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to attach binaries to (e.g. v0.1.0)"
+        description: "Existing release tag to attach binaries to (e.g. v0.1.1)"
         required: true
 
 permissions:
@@ -67,11 +67,25 @@ jobs:
           cp "target/release/evtxlens-ui${EXT}" dist/
           cp -r rules dist/rules
           tar -czf "evtxlens-${TAG}-${TARGET}.tar.gz" -C dist .
-      - name: Upload archive to release
+      - name: Package Windows ZIP archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          $zip = "evtxlens-$env:TAG-$env:TARGET.zip"
+          Compress-Archive -Path "dist/*" -DestinationPath $zip
+          Get-Item $zip | Select-Object Name, Length
+      - name: Upload archives to release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
           TARGET: ${{ matrix.target }}
-        run: gh release upload "$TAG" "evtxlens-${TAG}-${TARGET}.tar.gz" --clobber
+        run: |
+          gh release upload "$TAG" "evtxlens-${TAG}-${TARGET}.tar.gz" --clobber
+          if [ -f "evtxlens-${TAG}-${TARGET}.zip" ]; then
+            gh release upload "$TAG" "evtxlens-${TAG}-${TARGET}.zip" --clobber
+          fi

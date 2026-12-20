@@ -1,0 +1,20 @@
+title: Registry Hive or Directory Database Extraction
+id: 6d1a4f02-2c31-4a7b-9e10-100000000010
+level: critical
+description: Detects attempts to export SAM/SYSTEM hives or NTDS directory data.
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_reg:
+    Image|endswith: '\reg.exe'
+    CommandLine|contains|all:
+      - 'save'
+    CommandLine|contains:
+      - 'hklm\sam'
+      - 'hklm\system'
+      - 'hklm\security'
+  selection_ntds:
+    Image|endswith: '\ntdsutil.exe'
+    CommandLine|contains: 'ifm'
+  condition: selection
