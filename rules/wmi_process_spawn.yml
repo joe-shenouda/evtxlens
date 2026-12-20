@@ -1,0 +1,16 @@
+title: WMI Provider Host Spawning Command Interpreter
+id: 6d1a4f02-2c31-4a7b-9e10-100000000004
+level: high
+description: Detects WmiPrvSE spawning a shell or scripting host.
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    ParentImage|endswith: '\WmiPrvSE.exe'
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\mshta.exe'
+  condition: selection

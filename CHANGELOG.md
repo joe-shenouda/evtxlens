@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-20
+
+### Added
+
+- 12 curated Sigma starter rules for Windows/Sysmon logs: audit log cleared, shadow copy deletion, LOLBin download, WMI process spawn, suspicious service install, scheduled task creation, local account creation, Run-key modification, LSASS dump command line, NTDS/SAM hive extraction, failed RDP/network logon (loopback filtered), and service-manager shell spawn. With the two existing rules, `rules/` now ships **14 rules**, all using only the current matcher feature set.
+- `bundled_sigma_rules_all_parse_with_zero_skipped` and `bundled_sigma_rules_match_representative_events` integration tests covering every bundled rule, plus a loopback-filter negative and a benign PowerShell negative (8 core tests total).
+- Windows release asset `evtxlens-vX.Y.Z-x86_64-pc-windows-msvc.zip` packaged alongside the existing `.tar.gz` archive.
+- README desktop screenshots (Sigma badges on a real Security log, mixed ERROR/WARNING/INFO timeline) and a measured benchmark table comparing evtxlens with Windows Event Viewer on real Security logs and a 180 MiB extended stress log.
+
+### Changed
+
+- Dependabot auto-merge is now restricted to `version-update:semver-patch` updates only. Minor updates (including breaking Cargo 0.x bumps such as `evtx` 0.8 -> 0.17) and major updates pause for human review.
+- Trimmed the GitHub repository description for profile cards.
+- Bumped the workspace and crate versions to 0.1.1.
+
 ### Fixed
 
 - Reverted the evtx 0.8.5 -> 0.17.0 Dependabot bump (evtx 0.17 removed `Timestamp::to_rfc3339` used by evtx-core); `evtx` stays on 0.8 until the reader is migrated.

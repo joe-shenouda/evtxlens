@@ -44,10 +44,11 @@ cargo check -p evtx-ui
 
 1. Put bundled rules in `rules/*.yml` (or `*.yaml`); field keys are EventData keys plus `EventID`, `Provider`, `Provider_Name` and `Channel`.
 2. Update `crates/evtx-core/src/sigma.rs` for new modifiers and extend `rules/` with an example rule.
-3. Add a test to `crates/evtx-core/tests/integration.rs` and update the README and CHANGELOG.md.
+3. Add a representative event to `bundled_sigma_rules_match_representative_events` (plus a benign negative when the rule has filters) in `crates/evtx-core/tests/integration.rs`; `bundled_sigma_rules_all_parse_with_zero_skipped` automatically fails if any rule file is skipped. Update the README rules table and CHANGELOG.md.
 
 ## Pull requests
 
 - Keep PRs focused and describe what changed and how you tested it.
 - CI must pass on Ubuntu and Windows with the stable Rust toolchain: formatting, clippy for core/CLI, `cargo test -p evtx-core -p evtx-cli`, the release CLI build, CLI smoke check and `cargo check -p evtx-ui` (macOS GPUI is checked in a separate non-blocking workflow).
+- Dependabot PRs auto-merge only for `version-update:semver-patch` updates; minor (including Cargo 0.x) and major bumps require human review.
 - Report security issues privately as described in SECURITY.md rather than opening a public issue.

@@ -1,0 +1,19 @@
+title: Failed Network or Remote Interactive Logon
+id: 6d1a4f02-2c31-4a7b-9e10-100000000011
+level: medium
+description: Flags failed remote or network logons excluding local loopback sources.
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+    LogonType:
+      - '3'
+      - '10'
+  filter:
+    IpAddress:
+      - '127.0.0.1'
+      - '::1'
+      - '-'
+  condition: selection and not filter

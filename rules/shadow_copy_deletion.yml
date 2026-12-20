@@ -1,0 +1,23 @@
+title: Volume Shadow Copy or Recovery Deletion
+id: 6d1a4f02-2c31-4a7b-9e10-100000000002
+level: critical
+description: Detects commands commonly used to inhibit system recovery.
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_vss:
+    CommandLine|contains|all:
+      - 'vssadmin'
+      - 'delete'
+      - 'shadows'
+  selection_wmic:
+    CommandLine|contains|all:
+      - 'shadowcopy'
+      - 'delete'
+  selection_bcd:
+    CommandLine|contains|all:
+      - 'bcdedit'
+      - 'recoveryenabled'
+      - 'no'
+  condition: selection

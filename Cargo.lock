@@ -1566,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "evtx-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "evtx-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "evtx",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "evtx-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "evtx-core",

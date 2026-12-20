@@ -1,0 +1,17 @@
+title: Suspicious Windows Service Installation
+id: 6d1a4f02-2c31-4a7b-9e10-100000000005
+level: high
+description: Detects newly installed services pointing to scripting engines or user-writable folders.
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    EventID: 7045
+    ImagePath|contains:
+      - 'cmd.exe'
+      - 'powershell'
+      - '\Temp\'
+      - '\Users\Public\'
+      - '\AppData\'
+  condition: selection

@@ -1,0 +1,13 @@
+title: Windows Audit or System Log Cleared
+id: 6d1a4f02-2c31-4a7b-9e10-100000000001
+level: critical
+description: Detects clearing of Security or System event logs.
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_security:
+    EventID: 1102
+  selection_system:
+    EventID: 104
+  condition: selection

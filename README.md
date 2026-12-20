@@ -10,9 +10,12 @@
 [![Rust stable](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
 [![Zero network](https://img.shields.io/badge/network%20calls-0-brightgreen.svg)](#security-model)
 
-![evtxlens CLI demo: summary, query, tree, sigma hits and defanged IOCs](docs/assets/demo.gif)
-
 </div>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="evtxlens-ui on a 31.5 MB Security log: Persistence preset with SIGMA MEDIUM and SIGMA CRITICAL badges and Sigma Hits: 2" width="920">
+</p>
+<p align="center"><sub><b>evtxlens-ui</b> on a 31.5 MB Security log (Persistence preset): 14 bundled Sigma rules, 2 hits surfaced as per-event badges.</sub></p>
 
 ---
 
@@ -20,7 +23,10 @@ Windows Event Viewer rebuilt natively in **Rust + GPUI**, with a headless DFIR C
 
 evtxlens opens `.evtx` evidence files strictly read-only and parses them with the pure-Rust [`evtx`](https://crates.io/crates/evtx) crate (0.8, multi-threaded). The same `evtx-core` engine powers both the desktop viewer and the headless CLI / MCP server.
 
-![evtxlens desktop client showing a WMIC timeline with a Sigma HIGH badge](docs/screenshot.png)
+<p align="center">
+  <img src="docs/screenshot-severities.png" alt="evtxlens-ui severity-coded timeline: ERROR rows in red, WARNING rows in amber, INFO rows in blue, with the EventData inspector" width="920">
+</p>
+<p align="center"><sub>Severity-first timeline: ERROR, WARNING and INFO rows with the EventData inspector.</sub></p>
 
 ## Highlights
 
@@ -51,8 +57,9 @@ evtxlens/
 │   ├── CODEOWNERS
 │   ├── PULL_REQUEST_TEMPLATE.md
 │   └── ISSUE_TEMPLATE/
-├── rules/{suspicious_powershell.yml, wmic_remote_xsl.yml}
+├── rules/ (14 bundled Sigma rules; see Sigma rules below)
 ├── docs/screenshot.png
+├── docs/screenshot-severities.png
 ├── docs/assets/demo.gif
 └── crates/
     ├── evtx-core/
@@ -106,6 +113,8 @@ cargo test -p evtx-core -p evtx-cli
 ## CLI usage
 
 Run `evtxlens --help` or `evtxlens <command> --help`. The examples below use the Unix release path; on Windows use `.\target\release\evtxlens.exe`.
+
+![evtxlens CLI demo: summary, query, tree, sigma hits and defanged IOCs](docs/assets/demo.gif)
 
 ```bash
 evtxlens summary ./Security.evtx
@@ -171,9 +180,28 @@ $ evtxlens iocs ./Sysmon.evtx
 
 ## Sigma rules
 
-Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. Bundled rules: [`rules/suspicious_powershell.yml`](rules/suspicious_powershell.yml) (encoded PowerShell execution) and [`rules/wmic_remote_xsl.yml`](rules/wmic_remote_xsl.yml) (WMIC fetching a remote XSL stylesheet over HTTP/S, matching above).
+Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. **14 rules ship in v0.1.1**, all using only the matchers currently implemented by `evtx-core` (exact, `|contains`, `|startswith`, `|endswith`, `|all`, and `and not filter`). `bundled_sigma_rules_all_parse_with_zero_skipped` asserts every bundled YAML file parses with zero skipped; `bundled_sigma_rules_match_representative_events` checks each rule against a synthetic true-positive and confirms benign PowerShell and loopback RDP do not hit.
 
-Supported in v0.1.0:
+| Rule file | Level | Category | Detects |
+| :--- | :--- | :--- | :--- |
+| [`audit_log_cleared.yml`](rules/audit_log_cleared.yml) | critical | Execution & Defense Evasion | Security 1102 or System 104 event log cleared. |
+| [`shadow_copy_deletion.yml`](rules/shadow_copy_deletion.yml) | critical | Execution & Defense Evasion | `vssadmin delete shadows`, `wmic shadowcopy delete`, or `bcdedit /set recoveryenabled no`. |
+| [`lolbin_download.yml`](rules/lolbin_download.yml) | high | Execution & Defense Evasion | `certutil -urlcache`/`-verifyctl` or `bitsadmin /transfer`/`/addfile` downloads. |
+| [`wmi_process_spawn.yml`](rules/wmi_process_spawn.yml) | high | Execution & Defense Evasion | `WmiPrvSE.exe` spawning `cmd`, PowerShell, `pwsh`, or `mshta`. |
+| [`suspicious_powershell.yml`](rules/suspicious_powershell.yml) | high | Execution & Defense Evasion | PowerShell/pwsh with `-enc`, `-EncodedCommand`, or `FromBase64String`. |
+| [`wmic_remote_xsl.yml`](rules/wmic_remote_xsl.yml) | high | Execution & Defense Evasion | `WMIC.exe /format:` fetching a remote HTTP(S) XSL stylesheet. |
+| [`new_service_installed.yml`](rules/new_service_installed.yml) | high | Persistence & Account Changes | Service install (7045) whose `ImagePath` uses `cmd.exe`, PowerShell, `\Temp\`, `\Users\Public\`, or `\AppData\`. |
+| [`scheduled_task_creation.yml`](rules/scheduled_task_creation.yml) | medium | Persistence & Account Changes | `schtasks /create` targeting PowerShell, `cmd.exe`, `wscript`, or `\Temp\`. |
+| [`local_user_created.yml`](rules/local_user_created.yml) | medium | Persistence & Account Changes | Security 4720 or `net user ... /add`. |
+| [`run_key_modification.yml`](rules/run_key_modification.yml) | high | Persistence & Account Changes | Sysmon registry write to `Run`/`RunOnce` pointing to temp, public, PowerShell, or `mshta`. |
+| [`lsass_dump_cmdline.yml`](rules/lsass_dump_cmdline.yml) | critical | Credential Access & Lateral Movement | `comsvcs` + `MiniDump`, or `procdump` `lsass` with `-ma`. |
+| [`ntds_sam_dump.yml`](rules/ntds_sam_dump.yml) | critical | Credential Access & Lateral Movement | `reg save` of `hklm\sam`, `hklm\system`, or `hklm\security`, or `ntdsutil ... ifm`. |
+| [`rdp_failed_logon.yml`](rules/rdp_failed_logon.yml) | medium | Credential Access & Lateral Movement | Failed 4625 logons of type 3 or 10, excluding `127.0.0.1`, `::1`, and `-`. |
+| [`remote_service_exec.yml`](rules/remote_service_exec.yml) | high | Credential Access & Lateral Movement | `services.exe` or `PSEXESVC.exe` spawning `cmd`, PowerShell, or `pwsh`. |
+
+On real logs the pack produced immediate signal with low noise: the public 31.5 MB Security sample yields a CRITICAL Audit Log Cleared and a MEDIUM Local Account Created hit; this PC's System log yields one HIGH service-install hit (`C:\WINDOWS\temp\cpuz154\cpuz154_x64.sys`); this PC's 20 MiB Security log yields 0 hits.
+
+Supported in v0.1.1:
 
 - Field keys: any EventData key (case-insensitive), plus `EventID`, `Provider`, `Provider_Name`, and `Channel`.
 - Modifiers: `|contains`, `|startswith`, `|endswith`, `|all`; value lists are ORed by default and ANDed with `|all`.
@@ -267,23 +295,40 @@ See [SECURITY.md](SECURITY.md) for reporting and full details.
 - **Workspace jail**: the MCP server rejects any path that resolves outside `--root`.
 - **Clean stdout**: the MCP server never logs to stdout.
 
-## Measured snapshot (v0.1.0, this build)
+## Benchmarks (v0.1.1, measured on this machine)
 
-Measured locally on Windows 11 x64, release profile (`lto = true`, `codegen-units = 1`, `strip = true`), using public sample logs from [omerbenamram/evtx](https://github.com/omerbenamram/evtx/tree/master/samples) and [sbousseaden/EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES):
+**Test machine:** Windows 11 Pro (build 10.0.26300, Dutch locale), Intel Core i7-9700K (8 cores / 8 threads), 15.9 GB RAM, release profile (`lto = true`, `codegen-units = 1`, `strip = true`). Windows Event Viewer was launched with `eventvwr.exe /l:"<file>"` and timed with UI Automation from process start until its event count appeared.
 
-| Item | Result |
-| :--- | :--- |
-| Release CLI binary size | **3.10 MiB** (3,255,296 bytes; budget < 15 MB) |
-| 12.6 MB Security log (14,621 events) | **261–262 ms** warm, 335 ms first run (in-process parse), ~310 ms wall-clock warm |
-| 68 KB Sysmon sample (20 events) | 3 ms parse, 16 Sysmon-core events, 4 CallTrace events, 3 SHA-256 IOCs |
-| Attack sample with network indicators (8 events) | IOCs: 2 external IPv4s, 2 domains, 1 URL (defanged and `--raw`), 4 SHA-256 hashes; Sigma rule test produced 1 HIGH hit on a WMIC remote XSL event |
-| MCP stdio smoke test | `initialize`, `tools/list`, all 6 tools, workspace-escape rejection, unknown tool/method errors, BOM frame |
-| UI: real Sysmon sample | Timeline loaded, preset click filtered 20 → 16 events, row click updated inspector to Record #19 / Event ID 10, Sigma hits 0 |
-| UI: real WMIC sample with both bundled rules | 8 events loaded, 1 Sigma hit; the WMIC ProcessCreate row shows the red `SIGMA HIGH` badge and the sidebar shows red `Sigma Hits: 1` (screenshot above) |
-| UI window ready (process start to window handle) | **~114–118 ms** on this machine (includes process creation; the < 80 ms handbook target was not confirmed by this wall-clock measurement) |
-| Release UI binary / working set after load | 10.71 MiB / ~62 MB |
+Medians of 5 `evtxlens summary --json` runs and 3 Event Viewer runs per log. "Parse" is evtxlens' in-process `parse_ms`; "CLI wall" is full process wall time. CLI RAM is peak working set (sampled every 3 ms; the CLI exits after printing, so it has no idle state). Event Viewer RAM is the MMC working set 3 s after the event count appeared, plus peak working set for the run.
 
-The 12.6 MB measurement is a real binary log, not a synthetic benchmark. Multi-gigabyte logs are the target of the v0.2 streaming work and have not been benchmarked here.
+| Log | Size | Events | evtxlens parse | evtxlens CLI wall | evtxlens CLI peak RAM | Event Viewer load | Event Viewer idle / peak RAM | Speed-up |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| This PC Security log (`Security.evtx`, real) | 20.0 MiB | 20,708 | **282 ms** | **330 ms** | 68.8 MB | 9.81 s | 20.7 / 69.4 MB | **29.7×** |
+| Public `security_big_sample.evtx` (real) | 30.1 MiB | 62,031 | **696 ms** | **780 ms** | 119.2 MB | 9.47 s | 21.7 / 69.3 MB | **12.1×** |
+| Extended Security stress log | 180.0 MiB | 372,186 | **4.18 s** | **4.70 s** | 651.4 MB | 10.19 s | 21.6 / 69.5 MB | **2.2×** |
+
+The 180.0 MiB stress log (188,747,776 bytes) is the 30.1 MiB public Security sample's chunks repeated 6× with monotonically renumbered chunk/record IDs and recomputed CRC32 checksums. Event Viewer reports all 372,186 events, so the comparison is like-for-like, but it is an extended corpus rather than a native 189 MB capture.
+
+**Sigma overlay (all 14 bundled rules, wall time, medians of 3 runs):**
+
+| Log | evtxlens sigma wall | Hits |
+| :--- | ---: | :--- |
+| This PC Security log (20,708 events) | 0.41 s | 0 |
+| Public Security sample (62,031 events) | 1.00 s | 2: CRITICAL Audit Log Cleared, MEDIUM Local Account Created |
+| Extended Security stress log (372,186 events) | 6.02 s | 12 (2 real hits × 6 copies) |
+
+**Desktop client (`evtxlens-ui`, same 31.5 MB public Security log, 14 rules):**
+
+| Metric | Result |
+| :--- | ---: |
+| Window visible (process start to window handle) | **105 ms** |
+| Parse time shown in the UI top bar | 613 ms |
+| Idle working set after load | 152.4 MB |
+| Peak working set during load | 215.5 MB |
+
+**Reading the numbers honestly:** evtxlens is much faster to a complete answer on 20–31 MB logs (12–30×) and still ~2.2× faster on the 180 MiB stress log, but it materializes every event and uses far more RAM than Event Viewer, which lazily renders rows and stayed near ~69 MB peak. Reducing that memory gap is the purpose of the v0.2 streaming work. Release binaries: CLI **3.13 MiB** (3,286,016 bytes, budget < 15 MB) and desktop app **10.74 MiB** (11,260,928 bytes). The desktop window-ready target of < 80 ms was not confirmed by wall-clock process-start measurement (105–137 ms observed including process creation).
+
+Other functional checks: 68 KB Sysmon sample (20 events) 3 ms parse, 16 Sysmon-core events, 4 CallTrace events, 3 SHA-256 IOCs; attack sample with network indicators yields 2 external IPv4s, 2 domains, 1 URL (defanged and `--raw`), and 4 SHA-256 hashes; the MCP stdio smoke test covers `initialize`, `tools/list`, all 6 tools, workspace-escape rejection, unknown tool/method errors, and a BOM-prefixed frame.
 
 ## Testing
 
@@ -291,7 +336,7 @@ The 12.6 MB measurement is a real binary log, not a synthetic benchmark. Multi-g
 cargo test -p evtx-core -p evtx-cli
 ```
 
-- `crates/evtx-core/tests/integration.rs` (6 tests): normalization, summary, presets, severity-first filtering, Sigma modifiers/filters, Sysmon and 4688 process trees, orphans, IOC extraction/defanging/raw filtering, and `.evtx` discovery.
+- `crates/evtx-core/tests/integration.rs` (8 tests): normalization, summary, presets, severity-first filtering, Sigma modifiers/filters, all 14 bundled rules parsing with zero skipped and matching representative events (plus filtered loopback RDP and benign PowerShell negatives), Sysmon and 4688 process trees, orphans, IOC extraction/defanging/raw filtering, and `.evtx` discovery.
 - `crates/evtx-cli/tests/mcp_cli.rs` (3 tests): MCP initialize/tools/list/six-tool schema, workspace confinement for relative and absolute escapes, malformed frames on stderr only, BOM-prefixed frame handling, CLI help, and error exit codes.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs:
@@ -300,12 +345,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs:
 - **gpui-desktop-check** on Ubuntu and Windows: `cargo check -p evtx-ui` with the Linux desktop libraries installed.
 - **ci-ok**: aggregate gate that turns green only when both job groups pass.
 
-macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see [AGENTS.md](AGENTS.md)); core and CLI tests also passed the initial macOS matrix run, but macOS is intentionally left out of the blocking matrix so runner queues cannot stall `ci-ok`. A release workflow (`release.yml`, tags `v*` or manual dispatch) attaches prebuilt Linux, macOS and Windows archives with the CLI, desktop app and bundled rules to GitHub releases.
+macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see [AGENTS.md](AGENTS.md)); core and CLI tests also passed the initial macOS matrix run, but macOS is intentionally left out of the blocking matrix so runner queues cannot stall `ci-ok`. A release workflow (`release.yml`, tags `v*` or manual dispatch) attaches prebuilt Linux, macOS and Windows archives with the CLI, desktop app and bundled rules to GitHub releases; Windows gets both `.tar.gz` and `.zip`. Dependabot auto-merge is restricted to `version-update:semver-patch` only, so minor (including Cargo 0.x) and major bumps wait for human review.
 
 ## Roadmap
 
 1. **v0.2.0 — Streaming chunk-indexed loading**: mmap 64 KB EVTX chunks, decode only visible rows plus a background index, flat memory for 4 GB logs.
-2. **v0.3.0 — Full Sigma boolean engine + rule pack**: `1 of selection*`, `|re`, complex conditions, and 40+ curated Windows/Sysmon rules.
+2. **v0.3.0 — Full Sigma boolean engine + expanded rule pack**: `1 of selection*`, `|re`, complex conditions, and a larger curated Windows/Sysmon rule pack beyond the 14 rules shipped in v0.1.1.
 3. **v0.4.0 — Interactive search, process-tree tab, export**: live search input, indented process-tree view, one-click IOC/timeline export from the UI.
 4. **v0.5.0 — Live local Windows channels + installers**: optional read-only tailing of `%SystemRoot%\System32\winevt\Logs\*.evtx` and signed release archives.
 
