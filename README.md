@@ -1,7 +1,20 @@
+<div align="center">
+
 # evtxlens
 
+**Windows Event Viewer rebuilt natively in Rust + GPUI — with a read-only DFIR CLI, Sigma matcher, process-tree builder, IOC defanger and workspace-confined MCP server.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/evtxlens/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/evtxlens/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/evtxlens/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/evtxlens)
+[![Rust stable](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+[![Zero network](https://img.shields.io/badge/network%20calls-0-brightgreen.svg)](#security-model)
+
+![evtxlens CLI demo: summary, query, tree, sigma hits and defanged IOCs](docs/assets/demo.gif)
+
+</div>
+
+---
 
 Windows Event Viewer rebuilt natively in **Rust + GPUI**, with a headless DFIR CLI, Sigma YAML detection, process-tree reconstruction, IOC defanging, and a workspace-confined stdio MCP server.
 
@@ -31,10 +44,16 @@ evtxlens opens `.evtx` evidence files strictly read-only and parses them with th
 ```text
 evtxlens/
 ├── Cargo.toml
-├── AGENTS.md / SECURITY.md / LICENSE / README.md
-├── .github/workflows/ci.yml
+├── AGENTS.md / CONTRIBUTING.md / CHANGELOG.md / SECURITY.md / LICENSE / README.md
+├── .github/
+│   ├── workflows/{ci,macos-gpui,release,dependabot-auto-merge,scorecard}.yml
+│   ├── dependabot.yml
+│   ├── CODEOWNERS
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── ISSUE_TEMPLATE/
 ├── rules/{suspicious_powershell.yml, wmic_remote_xsl.yml}
 ├── docs/screenshot.png
+├── docs/assets/demo.gif
 └── crates/
     ├── evtx-core/
     │   ├── src/{lib.rs, model.rs, reader.rs, analysis.rs, sigma.rs}
@@ -277,10 +296,11 @@ cargo test -p evtx-core -p evtx-cli
 
 GitHub Actions (`.github/workflows/ci.yml`) runs:
 
-- **core-and-cli** on Ubuntu, Windows, and macOS: tests + release CLI build.
-- **gpui-desktop-check** on Windows and Ubuntu: `cargo check -p evtx-ui` with the Linux desktop libraries installed.
+- **core-and-cli** on Ubuntu and Windows: `cargo fmt --all -- --check`, `cargo clippy -p evtx-core -p evtx-cli --all-targets -- -D warnings`, `cargo test -p evtx-core -p evtx-cli`, the release CLI build and a CLI entrypoint smoke check (`--version`, `--help`).
+- **gpui-desktop-check** on Ubuntu and Windows: `cargo check -p evtx-ui` with the Linux desktop libraries installed.
+- **ci-ok**: aggregate gate that turns green only when both job groups pass.
 
-macOS GPUI checks are intentionally kept out of the blocking matrix (see [AGENTS.md](AGENTS.md)); the desktop crate is expected to compile on macOS via the Metal backend but is not checked in the current CI workflow.
+macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see [AGENTS.md](AGENTS.md)); core and CLI tests also passed the initial macOS matrix run, but macOS is intentionally left out of the blocking matrix so runner queues cannot stall `ci-ok`. A release workflow (`release.yml`, tags `v*` or manual dispatch) attaches prebuilt Linux, macOS and Windows archives with the CLI, desktop app and bundled rules to GitHub releases.
 
 ## Roadmap
 
@@ -288,6 +308,10 @@ macOS GPUI checks are intentionally kept out of the blocking matrix (see [AGENTS
 2. **v0.3.0 — Full Sigma boolean engine + rule pack**: `1 of selection*`, `|re`, complex conditions, and 40+ curated Windows/Sysmon rules.
 3. **v0.4.0 — Interactive search, process-tree tab, export**: live search input, indented process-tree view, one-click IOC/timeline export from the UI.
 4. **v0.5.0 — Live local Windows channels + installers**: optional read-only tailing of `%SystemRoot%\System32\winevt\Logs\*.evtx` and signed release archives.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, quality gates, ground rules and the pull-request checklist. Release history lives in [CHANGELOG.md](CHANGELOG.md), and questions or ideas are welcome in [Discussions](https://github.com/joe-shenouda/evtxlens/discussions).
 
 ## License
 
