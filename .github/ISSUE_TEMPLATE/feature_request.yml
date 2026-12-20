@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a parser capability, Sigma modifier, CLI command, MCP tool or desktop client improvement.
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What DFIR triage workflow or gap is not covered yet?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: Include example CLI output or Sigma YAML and confirm it stays read-only and offline.
+    validations:
+      required: true
