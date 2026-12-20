@@ -24,9 +24,19 @@ Windows Event Viewer rebuilt natively in **Rust + GPUI**, with a headless DFIR C
 evtxlens opens `.evtx` evidence files strictly read-only and parses them with the pure-Rust [`evtx`](https://crates.io/crates/evtx) crate (0.8, multi-threaded). The same `evtx-core` engine powers both the desktop viewer and the headless CLI / MCP server.
 
 <p align="center">
-  <img src="docs/screenshot-severities.png" alt="evtxlens-ui severity-coded timeline: ERROR rows in red, WARNING rows in amber, INFO rows in blue, with the EventData inspector" width="920">
+  <img src="docs/assets/demo.gif" alt="evtxlens CLI demo: summary, query, tree, sigma hits and defanged IOCs" width="760">
 </p>
-<p align="center"><sub>Severity-first timeline: ERROR, WARNING and INFO rows with the EventData inspector.</sub></p>
+<p align="center"><sub><b>CLI demo:</b> summary, query, tree, Sigma hits and defanged IOC export.</sub></p>
+
+### Benchmarks at a glance
+
+| Log | evtxlens CLI | Windows Event Viewer | Speed-up |
+| :--- | ---: | ---: | ---: |
+| 20.0 MiB Security log (20,708 events) | **0.33 s** · 68.8 MB peak | 9.81 s · 69.4 MB peak | **29.7×** |
+| 30.1 MiB Security log (62,031 events) | **0.78 s** · 119.2 MB peak | 9.47 s · 69.3 MB peak | **12.1×** |
+| 180.0 MiB Security stress log (372,186 events) | **4.70 s** · 651.4 MB peak | 10.19 s · 69.5 MB peak | **2.2×** |
+
+<sub>Medians on Windows 11 Pro, Core i7-9700K, 15.9 GB RAM. The 180.0 MiB log is a 6× renumbered extended corpus. [Full methodology, Sigma timings, UI memory and RAM trade-offs ↓](#benchmarks-v011-measured-on-this-machine)</sub>
 
 ## Highlights
 
@@ -113,8 +123,6 @@ cargo test -p evtx-core -p evtx-cli
 ## CLI usage
 
 Run `evtxlens --help` or `evtxlens <command> --help`. The examples below use the Unix release path; on Windows use `.\target\release\evtxlens.exe`.
-
-![evtxlens CLI demo: summary, query, tree, sigma hits and defanged IOCs](docs/assets/demo.gif)
 
 ```bash
 evtxlens summary ./Security.evtx
@@ -274,6 +282,11 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | ./target/release/evt
 ## Desktop client
 
 `evtxlens-ui [file.evtx] [rules-dir]` defaults to `Security.evtx` and `rules`.
+
+<p align="center">
+  <img src="docs/screenshot-severities.png" alt="evtxlens-ui severity-coded timeline: ERROR rows in red, WARNING rows in amber, INFO rows in blue, with the EventData inspector" width="920">
+</p>
+<p align="center"><sub>Severity-first timeline: ERROR, WARNING and INFO rows with the EventData inspector.</sub></p>
 
 - **Sidebar**: six DFIR presets with one-click switching, plus live Sigma hit count (green when 0, red otherwise).
 - **Top bar**: file path, visible/total event counts, parse time, and navigation hints.
