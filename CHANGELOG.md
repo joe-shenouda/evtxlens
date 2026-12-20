@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Reverted the evtx 0.8.5 -> 0.17.0 Dependabot bump (evtx 0.17 removed `Timestamp::to_rfc3339` used by evtx-core); `evtx` stays on 0.8 until the reader is migrated.
+- Hardened the aggregate `ci-ok` job: it now always runs (`if: always()`) and fails unless `core-and-cli` and `gpui-desktop-check` both succeeded, so skipped or failed jobs can no longer satisfy branch protection or Dependabot auto-merge.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

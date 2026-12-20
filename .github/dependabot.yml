@@ -8,3 +8,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # evtx 0.17 removed Timestamp::to_rfc3339 used by evtx-core; stay on 0.8 until the reader is migrated
+      - dependency-name: "evtx"
