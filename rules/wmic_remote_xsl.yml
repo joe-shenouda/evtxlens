@@ -1,0 +1,14 @@
+title: WMIC Remote XSL Execution
+id: 7f5d7ea5-0f2f-4d38-8f1a-6b2f1a9c0001
+level: high
+description: Detects WMIC executing a remote XSL stylesheet over HTTP(S).
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: '\WMIC.exe'
+    CommandLine|contains|all:
+      - '/format:'
+      - 'http'
+  condition: selection

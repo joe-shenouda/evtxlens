@@ -7,11 +7,11 @@ Windows Event Viewer rebuilt natively in **Rust + GPUI**, with a headless DFIR C
 
 evtxlens opens `.evtx` evidence files strictly read-only and parses them with the pure-Rust [`evtx`](https://crates.io/crates/evtx) crate (0.8, multi-threaded). The same `evtx-core` engine powers both the desktop viewer and the headless CLI / MCP server.
 
-![evtxlens desktop client showing a Sysmon timeline](docs/screenshot.png)
+![evtxlens desktop client showing a WMIC timeline with a Sigma HIGH badge](docs/screenshot.png)
 
 ## Highlights
 
-- **Native desktop viewer (`evtxlens-ui`)**: GPU-rendered GPUI 0.3 window with DFIR preset sidebar, severity-coloured timeline, Sigma hit counter, keyboard navigation, and an EventData inspector.
+- **Native desktop viewer (`evtxlens-ui`)**: GPU-rendered GPUI 0.3 window with DFIR preset sidebar, severity-coloured timeline, per-event Sigma alert badges, Sigma hit counter, keyboard navigation, and an EventData inspector.
 - **Headless CLI (`evtxlens`)**: `summary`, `query`, `tree`, `sigma`, `iocs`, and `mcp` commands with JSON output for scripting.
 - **DFIR presets**: All events, Critical & Error, Sysmon core (1/3/11/22), Logons (4624/4625/4648/4672), Process creation (1/4688), Persistence (7045/4697/4698/4720/1102).
 - **Process trees**: links Sysmon ID 1 events by ProcessGuid and Security 4688 events by NewProcessId/creator ProcessId.
@@ -33,7 +33,7 @@ evtxlens/
 ├── Cargo.toml
 ├── AGENTS.md / SECURITY.md / LICENSE / README.md
 ├── .github/workflows/ci.yml
-├── rules/suspicious_powershell.yml
+├── rules/{suspicious_powershell.yml, wmic_remote_xsl.yml}
 ├── docs/screenshot.png
 └── crates/
     ├── evtx-core/
@@ -152,7 +152,7 @@ $ evtxlens iocs ./Sysmon.evtx
 
 ## Sigma rules
 
-Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. The bundled rule is [`rules/suspicious_powershell.yml`](rules/suspicious_powershell.yml).
+Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. Bundled rules: [`rules/suspicious_powershell.yml`](rules/suspicious_powershell.yml) (encoded PowerShell execution) and [`rules/wmic_remote_xsl.yml`](rules/wmic_remote_xsl.yml) (WMIC fetching a remote XSL stylesheet over HTTP/S, matching above).
 
 Supported in v0.1.0:
 
@@ -230,7 +230,7 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | ./target/release/evt
 
 - **Sidebar**: six DFIR presets with one-click switching, plus live Sigma hit count (green when 0, red otherwise).
 - **Top bar**: file path, visible/total event counts, parse time, and navigation hints.
-- **Timeline**: severity-first rows with severity colours, Event ID, timestamp, and one-line DFIR summary. The viewport row count adapts to the window height so the inspector always stays visible.
+- **Timeline**: severity-first rows with severity colours, Event ID, timestamp, and one-line DFIR summary. Rows matched by Sigma rules show a coloured badge (`SIGMA HIGH`, `SIGMA MEDIUM`, etc.; `SIGMA xN` when several rules hit the same record, coloured by the highest severity). The viewport row count adapts to the window height so the inspector always stays visible.
 - **Inspector**: selected record metadata and the first 10 flattened EventData fields.
 - **Keys**: `Up` / `Down` move one row, `PageUp` / `PageDown` move one viewport, `Ctrl+Q` (or `Cmd+Q`) quits.
 - **Loading**: binary parsing and Sigma matching run on GPUI's background executor, so the window appears immediately with a loading message.
@@ -260,8 +260,9 @@ Measured locally on Windows 11 x64, release profile (`lto = true`, `codegen-unit
 | Attack sample with network indicators (8 events) | IOCs: 2 external IPv4s, 2 domains, 1 URL (defanged and `--raw`), 4 SHA-256 hashes; Sigma rule test produced 1 HIGH hit on a WMIC remote XSL event |
 | MCP stdio smoke test | `initialize`, `tools/list`, all 6 tools, workspace-escape rejection, unknown tool/method errors, BOM frame |
 | UI: real Sysmon sample | Timeline loaded, preset click filtered 20 → 16 events, row click updated inspector to Record #19 / Event ID 10, Sigma hits 0 |
+| UI: real WMIC sample with both bundled rules | 8 events loaded, 1 Sigma hit; the WMIC ProcessCreate row shows the red `SIGMA HIGH` badge and the sidebar shows red `Sigma Hits: 1` (screenshot above) |
 | UI window ready (process start to window handle) | **~114–118 ms** on this machine (includes process creation; the < 80 ms handbook target was not confirmed by this wall-clock measurement) |
-| Release UI binary / working set after load | 10.68 MiB / ~63 MB |
+| Release UI binary / working set after load | 10.71 MiB / ~62 MB |
 
 The 12.6 MB measurement is a real binary log, not a synthetic benchmark. Multi-gigabyte logs are the target of the v0.2 streaming work and have not been benchmarked here.
 

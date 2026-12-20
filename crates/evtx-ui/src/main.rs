@@ -81,6 +81,38 @@ impl EvtxLensApp {
         (available.floor() as usize).max(1)
     }
 
+    fn sigma_badge(&self, record_id: u64) -> Option<(String, u32)> {
+        let rank = |level: &str| match level.to_ascii_uppercase().as_str() {
+            "CRITICAL" => 0u8,
+            "HIGH" | "ERROR" => 1,
+            "MEDIUM" | "WARNING" => 2,
+            "LOW" | "INFO" => 3,
+            _ => 4,
+        };
+        let mut count = 0usize;
+        let mut worst: Option<(u8, String)> = None;
+        for hit in self.sigma_hits.iter().filter(|h| h.record_id == record_id) {
+            count += 1;
+            let r = rank(&hit.level);
+            if worst.as_ref().is_none_or(|(best, _)| r < *best) {
+                worst = Some((r, hit.level.to_ascii_uppercase()));
+            }
+        }
+        let (r, level) = worst?;
+        let color = match r {
+            0 | 1 => 0xf85149,
+            2 => 0xd29922,
+            3 => 0x58a6ff,
+            _ => 0x8b949e,
+        };
+        let label = if count > 1 {
+            format!("SIGMA x{count}")
+        } else {
+            format!("SIGMA {level}")
+        };
+        Some((label, color))
+    }
+
     fn sev_color(level: Severity) -> u32 {
         match level {
             Severity::Critical => 0xf85149,
@@ -217,6 +249,7 @@ impl Render for EvtxLensApp {
                 .children((self.scroll_offset..rows_end).map(|idx| {
                     let ev = filtered[idx];
                     let is_sel = idx == self.selected;
+                    let sigma_badge = self.sigma_badge(ev.record_id);
                     div()
                         .id(("ev-row", idx))
                         .px_2()
@@ -244,6 +277,21 @@ impl Render for EvtxLensApp {
                                 .flex_shrink_0()
                                 .text_color(rgb(0x79c0ff))
                                 .child(format!("ID:{}", ev.event_id)),
+                        )
+                        .child(
+                            div()
+                                .w(px(96.0))
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .children(sigma_badge.map(|(label, color)| {
+                                    div()
+                                        .px_1()
+                                        .rounded_sm()
+                                        .bg(rgb(color))
+                                        .text_color(rgb(0x0d1117))
+                                        .child(label)
+                                })),
                         )
                         .child(
                             div()
