@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Project page at [www.shenouda.nl/evtxlens](https://www.shenouda.nl/evtxlens/) with real GPUI screenshots, benchmarks, Sigma rule coverage, CLI quick start, and annotated MCP tool documentation. Cargo package metadata (`homepage`, `repository`), the GitHub repository homepage, and README links now point to the project page.
+
 ## [0.1.2] - 2026-12-21
 
 ### Fixed

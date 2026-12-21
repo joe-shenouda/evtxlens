@@ -7,6 +7,8 @@ version = "0.1.2"
 edition = "2021"
 license = "MIT"
 authors = ["Joe Shenouda"]
+homepage = "https://www.shenouda.nl/evtxlens/"
+repository = "https://github.com/joe-shenouda/evtxlens"
 
 [profile.release]
 opt-level = 3
