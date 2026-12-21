@@ -13,6 +13,8 @@
 
 </div>
 
+<p align="center"><a href="https://www.shenouda.nl/evtxlens/"><strong>Project page: www.shenouda.nl/evtxlens &rarr;</strong></a></p>
+
 <p align="center">
   <img src="docs/screenshot.png" alt="evtxlens-ui on a 31.5 MB Security log: Persistence preset with SIGMA MEDIUM and SIGMA CRITICAL badges and Sigma Hits: 2" width="920">
 </p>
@@ -71,6 +73,7 @@ evtxlens/
 ├── rules/ (14 bundled Sigma rules; see Sigma rules below)
 ├── docs/screenshot.png
 ├── docs/screenshot-severities.png
+├── docs/shenouda-page/index.html
 ├── docs/assets/demo.gif
 └── crates/
     ├── evtx-core/
@@ -382,7 +385,7 @@ macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see 
 
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, quality gates, ground rules and the pull-request checklist. Release history lives in [CHANGELOG.md](CHANGELOG.md), and questions or ideas are welcome in [Discussions](https://github.com/joe-shenouda/evtxlens/discussions).
+Project page: [www.shenouda.nl/evtxlens](https://www.shenouda.nl/evtxlens/). Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, quality gates, ground rules and the pull-request checklist. Release history lives in [CHANGELOG.md](CHANGELOG.md), and questions or ideas are welcome in [Discussions](https://github.com/joe-shenouda/evtxlens/discussions).
 
 ## License
 
