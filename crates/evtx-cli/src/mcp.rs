@@ -27,6 +27,23 @@ fn safe_workspace_path(root: &Path, raw: &str) -> std::result::Result<PathBuf, S
     Ok(canon)
 }
 
+/// Build a tool definition with explicit MCP tool annotations. Every evtxlens tool is
+/// strictly read-only, non-destructive, idempotent, and closed-world (local workspace only).
+fn tool_definition(name: &str, title: &str, description: &str, input_schema: Value) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": input_schema,
+        "annotations": {
+            "title": title,
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
+        }
+    })
+}
+
 pub fn handle_mcp_request(root: &Path, req: &Value) -> Option<Value> {
     let req_id = req.get("id")?.clone();
     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
@@ -35,16 +52,47 @@ pub fn handle_mcp_request(root: &Path, req: &Value) -> Option<Value> {
         "initialize" => Ok(json!({
             "protocolVersion": "2024-11-05",
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "evtxlens-mcp", "version": env!("CARGO_PKG_VERSION") }
+            "serverInfo": { "name": "evtxlens-mcp", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": "Read-only, offline DFIR triage. Every tool operates on local .evtx files confined to the --root workspace, never modifies evidence, and makes no network calls."
         })),
         "tools/list" => Ok(json!({
             "tools": [
-                { "name": "list_evtx_files", "description": "List .evtx files inside the workspace", "inputSchema": { "type": "object", "properties": {} } },
-                { "name": "summarize_evtx", "description": "Parse and summarize an .evtx file read-only", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } },
-                { "name": "query_events", "description": "Filter .evtx events by DFIR preset, EventID, or text", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" }, "preset": { "type": "string" }, "event_id": { "type": "integer" }, "query": { "type": "string" }, "limit": { "type": "integer" } }, "required": ["path"] } },
-                { "name": "build_process_tree", "description": "Reconstruct Sysmon 1 / Security 4688 process trees", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } },
-                { "name": "run_sigma_rules", "description": "Evaluate local Sigma YAML rules against an .evtx file", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" }, "rules_dir": { "type": "string" } }, "required": ["path"] } },
-                { "name": "export_iocs", "description": "Extract and defang IPs, domains, URLs, and SHA-256 hashes", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" }, "defang": { "type": "boolean" } }, "required": ["path"] } }
+                tool_definition(
+                    "list_evtx_files",
+                    "List EVTX files",
+                    "List .evtx files inside the workspace",
+                    json!({ "type": "object", "properties": {} })
+                ),
+                tool_definition(
+                    "summarize_evtx",
+                    "Summarize EVTX",
+                    "Parse and summarize an .evtx file read-only",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] })
+                ),
+                tool_definition(
+                    "query_events",
+                    "Query events",
+                    "Filter .evtx events by DFIR preset, EventID, or text",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" }, "preset": { "type": "string" }, "event_id": { "type": "integer" }, "query": { "type": "string" }, "limit": { "type": "integer" } }, "required": ["path"] })
+                ),
+                tool_definition(
+                    "build_process_tree",
+                    "Build process tree",
+                    "Reconstruct Sysmon 1 / Security 4688 process trees",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] })
+                ),
+                tool_definition(
+                    "run_sigma_rules",
+                    "Run Sigma rules",
+                    "Evaluate local Sigma YAML rules against an .evtx file",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" }, "rules_dir": { "type": "string" } }, "required": ["path"] })
+                ),
+                tool_definition(
+                    "export_iocs",
+                    "Export IOCs",
+                    "Extract and defang IPs, domains, URLs, and SHA-256 hashes",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" }, "defang": { "type": "boolean" } }, "required": ["path"] })
+                )
             ]
         })),
         "tools/call" => dispatch_tool(root, req.get("params").unwrap_or(&Value::Null)),

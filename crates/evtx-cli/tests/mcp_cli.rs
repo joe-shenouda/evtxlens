@@ -94,6 +94,10 @@ fn mcp_lists_all_tools_and_confines_paths_to_root() {
     assert_eq!(responses[0]["id"], 1);
     assert_eq!(responses[0]["result"]["protocolVersion"], "2024-11-05");
     assert_eq!(responses[0]["result"]["serverInfo"]["name"], "evtxlens-mcp");
+    assert!(responses[0]["result"]["instructions"]
+        .as_str()
+        .unwrap()
+        .contains("Read-only"));
 
     assert_eq!(responses[1]["id"], 2);
     let tool_names: Vec<&str> = responses[1]["result"]["tools"]
@@ -113,6 +117,42 @@ fn mcp_lists_all_tools_and_confines_paths_to_root() {
             "export_iocs"
         ]
     );
+
+    let tools = responses[1]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 6);
+    for tool in tools {
+        let name = tool["name"].as_str().unwrap();
+        let annotations = tool["annotations"]
+            .as_object()
+            .unwrap_or_else(|| panic!("{name} is missing annotations"));
+        let title = annotations
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("{name} is missing annotations.title"));
+        assert!(
+            !title.is_empty(),
+            "{name} annotations.title must not be empty"
+        );
+        for (key, expected) in [
+            ("readOnlyHint", true),
+            ("destructiveHint", false),
+            ("idempotentHint", true),
+            ("openWorldHint", false),
+        ] {
+            let value = annotations
+                .get(key)
+                .unwrap_or_else(|| panic!("{name} is missing annotations.{key}"));
+            assert!(
+                value.is_boolean(),
+                "{name}.annotations.{key} must be an explicit JSON boolean, got {value}"
+            );
+            assert_eq!(
+                value.as_bool().unwrap(),
+                expected,
+                "{name}.annotations.{key} has the wrong value"
+            );
+        }
+    }
 
     assert_eq!(responses[2]["id"], 3);
     let listed = &responses[2]["result"]["structuredContent"];
