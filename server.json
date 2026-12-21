@@ -4,7 +4,7 @@
   "title": "evtxlens",
   "description": "Offline .evtx triage CLI in Rust with Sigma matching, process trees and a read-only MCP server.",
   "version": "0.1.2",
-  "websiteUrl": "https://www.shenouda.nl/coding/#repo-evtxlens",
+  "websiteUrl": "https://www.shenouda.nl/evtxlens/",
   "repository": {
     "url": "https://github.com/joe-shenouda/evtxlens",
     "source": "github"
