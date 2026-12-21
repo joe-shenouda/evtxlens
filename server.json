@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.joe-shenouda/evtxlens",
+  "title": "evtxlens",
+  "description": "Offline .evtx triage CLI in Rust with Sigma matching, process trees and a read-only MCP server.",
+  "version": "0.1.2",
+  "websiteUrl": "https://www.shenouda.nl/coding/#repo-evtxlens",
+  "repository": {
+    "url": "https://github.com/joe-shenouda/evtxlens",
+    "source": "github"
+  }
+}
