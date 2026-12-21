@@ -28,7 +28,7 @@ evtxlens opens `.evtx` evidence files strictly read-only and parses them with th
 </p>
 <p align="center"><sub><b>CLI demo:</b> summary, query, tree, Sigma hits and defanged IOC export.</sub></p>
 
-### Benchmarks at a glance
+### Benchmarks at a glance (v0.1.1 binaries)
 
 | Log | evtxlens CLI | Windows Event Viewer | Speed-up |
 | :--- | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ evtxlens opens `.evtx` evidence files strictly read-only and parses them with th
 | 30.1 MiB Security log (62,031 events) | **0.78 s** · 119.2 MB peak | 9.47 s · 69.3 MB peak | **12.1×** |
 | 180.0 MiB Security stress log (372,186 events) | **4.70 s** · 651.4 MB peak | 10.19 s · 69.5 MB peak | **2.2×** |
 
-<sub>Medians on Windows 11 Pro, Core i7-9700K, 15.9 GB RAM. The 180.0 MiB log is a 6× renumbered extended corpus. [Full methodology, Sigma timings, UI memory and RAM trade-offs ↓](#benchmarks-v011-measured-on-this-machine)</sub>
+<sub>Medians on Windows 11 Pro, Core i7-9700K, 15.9 GB RAM. The 180.0 MiB log is a 6× renumbered extended corpus. [Full methodology, Sigma timings, UI memory and RAM trade-offs ↓](#benchmarks-measured-on-this-machine-v011-binaries)</sub>
 
 ## Highlights
 
@@ -188,7 +188,7 @@ $ evtxlens iocs ./Sysmon.evtx
 
 ## Sigma rules
 
-Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. **14 rules ship in v0.1.1**, all using only the matchers currently implemented by `evtx-core` (exact, `|contains`, `|startswith`, `|endswith`, `|all`, and `and not filter`). `bundled_sigma_rules_all_parse_with_zero_skipped` asserts every bundled YAML file parses with zero skipped; `bundled_sigma_rules_match_representative_events` checks each rule against a synthetic true-positive and confirms benign PowerShell and loopback RDP do not hit.
+Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. **14 rules ship since v0.1.1**, all using only the matchers currently implemented by `evtx-core` (exact, `|contains`, `|startswith`, `|endswith`, `|all`, and `and not filter`). `bundled_sigma_rules_all_parse_with_zero_skipped` asserts every bundled YAML file parses with zero skipped; `bundled_sigma_rules_match_representative_events` checks each rule against a synthetic true-positive and confirms benign PowerShell and loopback RDP do not hit.
 
 | Rule file | Level | Category | Detects |
 | :--- | :--- | :--- | :--- |
@@ -209,7 +209,7 @@ Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. **14 
 
 On real logs the pack produced immediate signal with low noise: the public 31.5 MB Security sample yields a CRITICAL Audit Log Cleared and a MEDIUM Local Account Created hit; this PC's System log yields one HIGH service-install hit (`C:\WINDOWS\temp\cpuz154\cpuz154_x64.sys`); this PC's 20 MiB Security log yields 0 hits.
 
-Supported in v0.1.1:
+Supported in v0.1.2:
 
 - Field keys: any EventData key (case-insensitive), plus `EventID`, `Provider`, `Provider_Name`, and `Channel`.
 - Modifiers: `|contains`, `|startswith`, `|endswith`, `|all`; value lists are ORed by default and ANDed with `|all`.
@@ -265,6 +265,18 @@ Example Claude Desktop / Codex-style stdio server entry:
 
 Every `tools/call` result contains both a pretty-printed `content[0].text` string and the same payload in `structuredContent`. Errors are returned as JSON-RPC errors with code `-32602`.
 
+Every tool in `tools/list` carries explicit MCP annotations: `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`, plus an `annotations.title`. All four hints are real JSON booleans, matching what the handlers actually do (local, read-only, offline, repeatable). The `initialize` result also includes a short `instructions` string stating that the server is read-only and offline.
+
+```json
+"annotations": {
+  "title": "Export IOCs",
+  "readOnlyHint": true,
+  "destructiveHint": false,
+  "idempotentHint": true,
+  "openWorldHint": false
+}
+```
+
 ### Workspace confinement
 
 `safe_workspace_path` canonicalizes the workspace root and every requested path, then requires `canonical.starts_with(root)` before opening it. This rejects `../` traversal, absolute paths outside the root, and symlinks resolving outside the root. Missing paths and paths escaping the root return an error; they are never opened.
@@ -308,7 +320,7 @@ See [SECURITY.md](SECURITY.md) for reporting and full details.
 - **Workspace jail**: the MCP server rejects any path that resolves outside `--root`.
 - **Clean stdout**: the MCP server never logs to stdout.
 
-## Benchmarks (v0.1.1, measured on this machine)
+## Benchmarks (measured on this machine, v0.1.1 binaries)
 
 **Test machine:** Windows 11 Pro (build 10.0.26300, Dutch locale), Intel Core i7-9700K (8 cores / 8 threads), 15.9 GB RAM, release profile (`lto = true`, `codegen-units = 1`, `strip = true`). Windows Event Viewer was launched with `eventvwr.exe /l:"<file>"` and timed with UI Automation from process start until its event count appeared.
 
@@ -363,7 +375,7 @@ macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see 
 ## Roadmap
 
 1. **v0.2.0 — Streaming chunk-indexed loading**: mmap 64 KB EVTX chunks, decode only visible rows plus a background index, flat memory for 4 GB logs.
-2. **v0.3.0 — Full Sigma boolean engine + expanded rule pack**: `1 of selection*`, `|re`, complex conditions, and a larger curated Windows/Sysmon rule pack beyond the 14 rules shipped in v0.1.1.
+2. **v0.3.0 — Full Sigma boolean engine + expanded rule pack**: `1 of selection*`, `|re`, complex conditions, and a larger curated Windows/Sysmon rule pack beyond the 14 rules shipped since v0.1.1.
 3. **v0.4.0 — Interactive search, process-tree tab, export**: live search input, indented process-tree view, one-click IOC/timeline export from the UI.
 4. **v0.5.0 — Live local Windows channels + installers**: optional read-only tailing of `%SystemRoot%\System32\winevt\Logs\*.evtx` and signed release archives.
 

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+### Fixed
+
+- MCP tool annotations: all six tools in `tools/list` now declare `annotations.title`, `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, and `openWorldHint: false` as explicit JSON booleans. This addresses the M8ven Trust Index "Tool annotations" finding and meets the OpenAI MCP directory requirement that all four hints be present and boolean.
+- `initialize` now returns read-only/offline `instructions` for hosts.
+
+### Changed
+
+- MCP CLI test now asserts annotations on every tool (title present, all four hints boolean and correct).
+- README MCP section documents the annotations; version bumped to 0.1.2.
+
 ## [0.1.1] - 2026-12-20
 
 ### Added
