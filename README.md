@@ -7,6 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/joe-shenouda/evtxlens/actions/workflows/ci.yml/badge.svg)](https://github.com/joe-shenouda/evtxlens/actions/workflows/ci.yml)
 [![M8ven Score](https://m8ven.ai/badge/mcp/joe-shenouda/evtxlens)](https://m8ven.ai/mcp/joe-shenouda/evtxlens?s=readme)
+[![evtxlens MCP server](https://mcprush.com/badge/evtxlens-mcp/compact.svg)](https://mcprush.com/to/evtxlens-mcp?ref=badge)
 [![Privacy policy](https://img.shields.io/badge/privacy-policy-0d8f7d.svg)](PRIVACY.md)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/evtxlens/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/evtxlens)
 [![Rust stable](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
