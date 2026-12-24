@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Sigma matcher `|re` (and `|re|all`) case-insensitive regex modifier with non-panicking handling of malformed expressions (#3).
+- Sigma `1 of <prefix>*` and `all of <prefix>*` wildcard condition evaluation (#5).
+- `--severity <critical|error|warning|info|verbose>` threshold filter on `evtxlens query` and optional `severity` parameter on the MCP `query_events` tool (#4).
+- Root `SKILL.md` Agent Skill manifest for `npx skills add joe-shenouda/evtxlens`.
 - Project page at [www.shenouda.nl/evtxlens](https://www.shenouda.nl/evtxlens/) with real GPUI screenshots, benchmarks, Sigma rule coverage, CLI quick start, and annotated MCP tool documentation. Cargo package metadata (`homepage`, `repository`), the GitHub repository homepage, and README links now point to the project page.
 
 ## [0.1.2] - 2026-12-21

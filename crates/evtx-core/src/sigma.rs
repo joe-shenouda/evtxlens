@@ -1,5 +1,6 @@
 use crate::model::{EventRecord, SigmaHit};
 use anyhow::{Context, Result};
+use regex::RegexBuilder;
 use serde_yaml::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -8,7 +9,7 @@ use walkdir::WalkDir;
 #[derive(Debug, Clone)]
 pub struct FieldMatcher {
     pub field: String,
-    pub mode: String, // "exact" | "contains" | "startswith" | "endswith"
+    pub mode: String, // "exact" | "contains" | "startswith" | "endswith" | "re"
     pub require_all: bool,
     pub patterns: Vec<String>,
 }
@@ -37,7 +38,9 @@ fn parse_matcher_block(val: &Value) -> Vec<FieldMatcher> {
         let mut require_all = false;
         for mod_part in &parts[1..] {
             match mod_part.to_ascii_lowercase().as_str() {
-                "contains" | "startswith" | "endswith" => mode = mod_part.to_ascii_lowercase(),
+                "contains" | "startswith" | "endswith" | "re" => {
+                    mode = mod_part.to_ascii_lowercase()
+                }
                 "all" => require_all = true,
                 _ => {}
             }
@@ -150,6 +153,13 @@ fn matcher_satisfied(ev: &EventRecord, m: &FieldMatcher) -> bool {
     };
     let val_low = val.to_ascii_lowercase();
     let check_one = |pat: &str| -> bool {
+        if m.mode == "re" {
+            return RegexBuilder::new(pat)
+                .case_insensitive(true)
+                .build()
+                .map(|re| re.is_match(&val))
+                .unwrap_or(false);
+        }
         let p_low = pat.to_ascii_lowercase();
         match m.mode.as_str() {
             "contains" => val_low.contains(&p_low),
@@ -169,18 +179,80 @@ fn block_matches(ev: &EventRecord, matchers: &[FieldMatcher]) -> bool {
     !matchers.is_empty() && matchers.iter().all(|m| matcher_satisfied(ev, m))
 }
 
+fn eval_quantifier(ev: &EventRecord, rule: &SigmaRule, quantifier: &str, target: &str) -> bool {
+    let target = target.trim();
+    let blocks: Vec<&Vec<FieldMatcher>> = if target == "them" {
+        rule.selections
+            .iter()
+            .filter(|(k, _)| !k.to_ascii_lowercase().starts_with("filter"))
+            .map(|(_, m)| m)
+            .collect()
+    } else if let Some(prefix) = target.strip_suffix('*') {
+        rule.selections
+            .iter()
+            .filter(|(k, _)| k.to_ascii_lowercase().starts_with(prefix))
+            .map(|(_, m)| m)
+            .collect()
+    } else {
+        rule.selections
+            .iter()
+            .filter(|(k, _)| k.eq_ignore_ascii_case(target))
+            .map(|(_, m)| m)
+            .collect()
+    };
+    if blocks.is_empty() {
+        return false;
+    }
+    match quantifier {
+        "all" => blocks.iter().all(|m| block_matches(ev, m)),
+        "1" => blocks.iter().any(|m| block_matches(ev, m)),
+        _ => false,
+    }
+}
+
 pub fn evaluate_rule(ev: &EventRecord, rule: &SigmaRule) -> bool {
-    let cond = rule.condition.to_ascii_lowercase();
-    let has_not_filter = cond.contains("not filter");
-    let sel_hit = rule
-        .selections
-        .iter()
-        .filter(|(k, _)| !k.to_ascii_lowercase().starts_with("filter"))
-        .any(|(_, m)| block_matches(ev, m));
+    let cond = rule.condition.trim().to_ascii_lowercase();
+    let (pos_part, neg_part) = if let Some((lhs, rhs)) = cond.split_once(" and not ") {
+        (lhs.trim(), Some(rhs.trim()))
+    } else {
+        (cond.as_str(), None)
+    };
+
+    let sel_hit = if let Some(rest) = pos_part.strip_prefix("1 of ") {
+        eval_quantifier(ev, rule, "1", rest)
+    } else if let Some(rest) = pos_part.strip_prefix("all of ") {
+        eval_quantifier(ev, rule, "all", rest)
+    } else if pos_part.contains(" of ") {
+        // Unsupported quantifier form: fail closed.
+        return false;
+    } else {
+        rule.selections
+            .iter()
+            .filter(|(k, _)| !k.to_ascii_lowercase().starts_with("filter"))
+            .any(|(_, m)| block_matches(ev, m))
+    };
+
     if !sel_hit {
         return false;
     }
-    if has_not_filter {
+
+    if let Some(neg) = neg_part {
+        let filter_hit = if let Some(rest) = neg.strip_prefix("1 of ") {
+            eval_quantifier(ev, rule, "1", rest)
+        } else if let Some(rest) = neg.strip_prefix("all of ") {
+            eval_quantifier(ev, rule, "all", rest)
+        } else if neg.contains("filter") {
+            rule.selections
+                .iter()
+                .filter(|(k, _)| k.to_ascii_lowercase().starts_with("filter"))
+                .any(|(_, m)| block_matches(ev, m))
+        } else {
+            eval_quantifier(ev, rule, "1", neg)
+        };
+        return !filter_hit;
+    }
+
+    if cond.contains("not filter") {
         let filter_hit = rule
             .selections
             .iter()
@@ -188,6 +260,7 @@ pub fn evaluate_rule(ev: &EventRecord, rule: &SigmaRule) -> bool {
             .any(|(_, m)| block_matches(ev, m));
         return !filter_hit;
     }
+
     true
 }
 

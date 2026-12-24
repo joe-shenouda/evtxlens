@@ -1,9 +1,9 @@
 use anyhow::Result;
 use evtx_core::analysis::{
-    build_process_tree, extract_iocs_from_events, query_events, summarize_events,
+    build_process_tree, extract_iocs_from_events, query_events_with_severity, summarize_events,
 };
 use evtx_core::discover_evtx_files;
-use evtx_core::model::PresetFilter;
+use evtx_core::model::{PresetFilter, Severity};
 use evtx_core::reader::load_evtx_file;
 use evtx_core::sigma::{load_sigma_rules_dir, run_sigma_rules};
 use serde_json::{json, Value};
@@ -72,8 +72,8 @@ pub fn handle_mcp_request(root: &Path, req: &Value) -> Option<Value> {
                 tool_definition(
                     "query_events",
                     "Query events",
-                    "Filter .evtx events by DFIR preset, EventID, or text",
-                    json!({ "type": "object", "properties": { "path": { "type": "string" }, "preset": { "type": "string" }, "event_id": { "type": "integer" }, "query": { "type": "string" }, "limit": { "type": "integer" } }, "required": ["path"] })
+                    "Filter .evtx events by DFIR preset, EventID, severity threshold, or text",
+                    json!({ "type": "object", "properties": { "path": { "type": "string" }, "preset": { "type": "string" }, "event_id": { "type": "integer" }, "severity": { "type": "string", "enum": ["critical", "error", "warning", "info", "verbose"] }, "query": { "type": "string" }, "limit": { "type": "integer" } }, "required": ["path"] })
                 ),
                 tool_definition(
                     "build_process_tree",
@@ -146,10 +146,17 @@ fn dispatch_tool(root: &Path, params: &Value) -> std::result::Result<Value, Stri
                 .get("event_id")
                 .and_then(Value::as_u64)
                 .map(|n| n as u32);
+            let sev = match args.get("severity").and_then(Value::as_str) {
+                Some(raw) => Some(
+                    Severity::from_name(raw)
+                        .ok_or_else(|| format!("Invalid severity '{raw}'"))?,
+                ),
+                None => None,
+            };
             let q = args.get("query").and_then(Value::as_str);
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize;
             let (evs, _) = load_evtx_file(&p, None).map_err(|e| e.to_string())?;
-            let matched: Vec<_> = query_events(&evs, preset, eid, q, true)
+            let matched: Vec<_> = query_events_with_severity(&evs, preset, eid, sev, q, true)
                 .into_iter()
                 .take(limit)
                 .cloned()
