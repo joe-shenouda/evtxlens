@@ -148,8 +148,7 @@ fn dispatch_tool(root: &Path, params: &Value) -> std::result::Result<Value, Stri
                 .map(|n| n as u32);
             let sev = match args.get("severity").and_then(Value::as_str) {
                 Some(raw) => Some(
-                    Severity::from_name(raw)
-                        .ok_or_else(|| format!("Invalid severity '{raw}'"))?,
+                    Severity::from_name(raw).ok_or_else(|| format!("Invalid severity '{raw}'"))?,
                 ),
                 None => None,
             };

@@ -749,7 +749,12 @@ detection:
             Severity::Info,
             &[("CommandLine", "POWERSHELL.EXE -enc SQBFAFgA")],
         ),
-        manual_event(2, 1, Severity::Info, &[("CommandLine", "powershell Get-Date")]),
+        manual_event(
+            2,
+            1,
+            Severity::Info,
+            &[("CommandLine", "powershell Get-Date")],
+        ),
     ];
 
     let hits = run_sigma_rules(&events, &[valid_rule, invalid_rule]);
@@ -787,7 +792,12 @@ detection:
     let one_rule = parse_sigma_yaml(one_of_yaml).expect("parse 1 of rule");
     let all_rule = parse_sigma_yaml(all_of_yaml).expect("parse all of rule");
     let events = vec![
-        manual_event(1, 4688, Severity::Info, &[("CommandLine", "nltest /dclist")]),
+        manual_event(
+            1,
+            4688,
+            Severity::Info,
+            &[("CommandLine", "nltest /dclist")],
+        ),
         manual_event(2, 4688, Severity::Info, &[("CommandLine", "ipconfig /all")]),
         manual_event(
             3,
