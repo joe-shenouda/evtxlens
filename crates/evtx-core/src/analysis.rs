@@ -21,6 +21,24 @@ pub fn query_events<'a>(
     text_query: Option<&str>,
     severity_first: bool,
 ) -> Vec<&'a EventRecord> {
+    query_events_with_severity(
+        events,
+        preset,
+        event_id_filter,
+        None,
+        text_query,
+        severity_first,
+    )
+}
+
+pub fn query_events_with_severity<'a>(
+    events: &'a [EventRecord],
+    preset: PresetFilter,
+    event_id_filter: Option<u32>,
+    min_severity: Option<Severity>,
+    text_query: Option<&str>,
+    severity_first: bool,
+) -> Vec<&'a EventRecord> {
     let q_low = text_query
         .map(|s| s.to_ascii_lowercase())
         .filter(|s| !s.is_empty());
@@ -28,6 +46,7 @@ pub fn query_events<'a>(
         .iter()
         .filter(|ev| matches_preset(ev, preset))
         .filter(|ev| event_id_filter.map(|id| ev.event_id == id).unwrap_or(true))
+        .filter(|ev| min_severity.map(|sev| ev.level <= sev).unwrap_or(true))
         .filter(|ev| {
             let Some(needle) = &q_low else { return true };
             ev.summary.to_ascii_lowercase().contains(needle)

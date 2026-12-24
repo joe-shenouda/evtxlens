@@ -1,15 +1,36 @@
 mod mcp;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use evtx_core::analysis::{
-    build_process_tree, extract_iocs_from_events, query_events, summarize_events,
+    build_process_tree, extract_iocs_from_events, query_events_with_severity, summarize_events,
 };
-use evtx_core::model::{PresetFilter, ProcessNode};
+use evtx_core::model::{PresetFilter, ProcessNode, Severity};
 use evtx_core::reader::load_evtx_file;
 use evtx_core::sigma::{load_sigma_rules_dir, run_sigma_rules};
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+#[derive(Clone, Copy, ValueEnum)]
+enum SeverityArg {
+    Critical,
+    Error,
+    Warning,
+    Info,
+    Verbose,
+}
+
+impl From<SeverityArg> for Severity {
+    fn from(arg: SeverityArg) -> Self {
+        match arg {
+            SeverityArg::Critical => Self::Critical,
+            SeverityArg::Error => Self::Error,
+            SeverityArg::Warning => Self::Warning,
+            SeverityArg::Info => Self::Info,
+            SeverityArg::Verbose => Self::Verbose,
+        }
+    }
+}
 
 #[derive(Parser)]
 #[command(
@@ -32,13 +53,15 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Filter events by DFIR preset, Event ID, or substring (severity-first by default)
+    /// Filter events by DFIR preset, Event ID, severity threshold, or substring (severity-first by default)
     Query {
         path: PathBuf,
         #[arg(long, default_value = "all")]
         preset: String,
         #[arg(long)]
         event_id: Option<u32>,
+        #[arg(long, value_enum)]
+        severity: Option<SeverityArg>,
         #[arg(long)]
         text: Option<String>,
         #[arg(long, default_value_t = 50)]
@@ -114,17 +137,25 @@ fn run(cli: Cli) -> Result<ExitCode> {
             path,
             preset,
             event_id,
+            severity,
             text,
             limit,
             json,
         } => {
             let pf = PresetFilter::from_name(&preset).unwrap_or(PresetFilter::All);
             let (evs, _) = load_evtx_file(&path, None)?;
-            let hits: Vec<_> = query_events(&evs, pf, event_id, text.as_deref(), true)
-                .into_iter()
-                .take(limit)
-                .cloned()
-                .collect();
+            let hits: Vec<_> = query_events_with_severity(
+                &evs,
+                pf,
+                event_id,
+                severity.map(Severity::from),
+                text.as_deref(),
+                true,
+            )
+            .into_iter()
+            .take(limit)
+            .cloned()
+            .collect();
             if json {
                 println!("{}", serde_json::to_string_pretty(&hits)?);
             } else {

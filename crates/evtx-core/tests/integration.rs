@@ -1,5 +1,6 @@
 use evtx_core::analysis::{
-    build_process_tree, extract_iocs_from_events, query_events, summarize_events,
+    build_process_tree, extract_iocs_from_events, query_events, query_events_with_severity,
+    summarize_events,
 };
 use evtx_core::discover_evtx_files;
 use evtx_core::model::{EventRecord, PresetFilter, Severity};
@@ -717,4 +718,132 @@ fn bundled_sigma_rules_match_representative_events() {
         !hits.iter().any(|hit| hit.record_id == 17),
         "benign PowerShell must not hit"
     );
+}
+
+#[test]
+fn sigma_supports_regex_modifier_and_ignores_invalid_regex() {
+    let valid_yaml = r#"
+title: Encoded PowerShell Regex
+id: re-test-001
+level: high
+detection:
+  selection:
+    CommandLine|re: 'powershell.*-enc\s+[a-z0-9+/=]{4,}'
+  condition: selection
+"#;
+    let invalid_yaml = r#"
+title: Malformed Regex Must Not Panic
+id: re-test-002
+level: medium
+detection:
+  selection:
+    CommandLine|re: '(unclosed[regex'
+  condition: selection
+"#;
+    let valid_rule = parse_sigma_yaml(valid_yaml).expect("parse valid regex rule");
+    let invalid_rule = parse_sigma_yaml(invalid_yaml).expect("parse invalid regex rule");
+    let events = vec![
+        manual_event(
+            1,
+            1,
+            Severity::Info,
+            &[("CommandLine", "POWERSHELL.EXE -enc SQBFAFgA")],
+        ),
+        manual_event(
+            2,
+            1,
+            Severity::Info,
+            &[("CommandLine", "powershell Get-Date")],
+        ),
+    ];
+
+    let hits = run_sigma_rules(&events, &[valid_rule, invalid_rule]);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].record_id, 1);
+    assert_eq!(hits[0].rule_id, "re-test-001");
+}
+
+#[test]
+fn sigma_supports_one_of_and_all_of_wildcard_conditions() {
+    let one_of_yaml = r#"
+title: One Of Selection Wildcard
+id: wc-test-001
+level: high
+detection:
+  selection_a:
+    EventID: 4688
+    CommandLine|contains: 'whoami'
+  selection_b:
+    EventID: 4688
+    CommandLine|contains: 'nltest'
+  condition: 1 of selection*
+"#;
+    let all_of_yaml = r#"
+title: All Of Selection Wildcard
+id: wc-test-002
+level: high
+detection:
+  selection_img:
+    Image|endswith: 'powershell.exe'
+  selection_cmd:
+    CommandLine|contains: '-enc'
+  condition: all of selection*
+"#;
+    let one_rule = parse_sigma_yaml(one_of_yaml).expect("parse 1 of rule");
+    let all_rule = parse_sigma_yaml(all_of_yaml).expect("parse all of rule");
+    let events = vec![
+        manual_event(
+            1,
+            4688,
+            Severity::Info,
+            &[("CommandLine", "nltest /dclist")],
+        ),
+        manual_event(2, 4688, Severity::Info, &[("CommandLine", "ipconfig /all")]),
+        manual_event(
+            3,
+            1,
+            Severity::Info,
+            &[
+                ("Image", "C:\\Windows\\powershell.exe"),
+                ("CommandLine", "powershell.exe -enc AAAA"),
+            ],
+        ),
+        manual_event(
+            4,
+            1,
+            Severity::Info,
+            &[
+                ("Image", "C:\\Windows\\powershell.exe"),
+                ("CommandLine", "powershell.exe Get-Help"),
+            ],
+        ),
+    ];
+
+    let one_hits = run_sigma_rules(&events, &[one_rule]);
+    assert_eq!(one_hits.len(), 1);
+    assert_eq!(one_hits[0].record_id, 1);
+
+    let all_hits = run_sigma_rules(&events, &[all_rule]);
+    assert_eq!(all_hits.len(), 1);
+    assert_eq!(all_hits[0].record_id, 3);
+}
+
+#[test]
+fn query_events_with_severity_enforces_threshold() {
+    let events = vec![
+        manual_event(1, 100, Severity::Critical, &[]),
+        manual_event(2, 101, Severity::Error, &[]),
+        manual_event(3, 102, Severity::Warning, &[]),
+        manual_event(4, 103, Severity::Info, &[]),
+    ];
+    let high = query_events_with_severity(
+        &events,
+        PresetFilter::All,
+        None,
+        Some(Severity::Error),
+        None,
+        true,
+    );
+    let ids: Vec<u64> = high.iter().map(|e| e.record_id).collect();
+    assert_eq!(ids, vec![1, 2]);
 }
