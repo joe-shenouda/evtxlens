@@ -12,25 +12,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#07111f">
-<title>evtxlens — Windows Event Viewer rebuilt in Rust + GPUI for DFIR triage</title>
-<meta name="description" content="evtxlens is a native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 bundled Sigma rules, process-tree reconstruction, defanged IOC export, and a read-only, annotated MCP server. Offline, read-only, MIT.">
+<title>evtxlens — Windows Event Viewer Rebuilt in Rust for DFIR</title>
+<meta name="description" content="evtxlens is a native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 Sigma rules, process trees and a read-only MCP server.">
 <meta name="author" content="Joseph Shenouda">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://www.shenouda.nl/evtxlens/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Joseph Shenouda">
-<meta property="og:title" content="evtxlens — Windows Event Viewer rebuilt in Rust + GPUI">
-<meta property="og:description" content="Sub-second .evtx triage with a native GPUI desktop client, headless DFIR CLI, 14 Sigma rules, process trees, defanged IOCs and a read-only, annotated MCP server.">
+<meta property="og:title" content="evtxlens — Windows Event Viewer Rebuilt in Rust for DFIR">
+<meta property="og:description" content="Sub-second .evtx triage: native Rust desktop client, headless DFIR CLI, 14 Sigma rules, process trees and defanged IOCs.">
 <meta property="og:url" content="https://www.shenouda.nl/evtxlens/">
 <meta property="og:image" content="https://www.shenouda.nl/evtxlens/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="evtxlens — Windows Event Viewer rebuilt in Rust + GPUI">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="evtxlens — Windows Event Viewer rebuilt in Rust + GPUI">
-<meta name="twitter:description" content="Sub-second .evtx triage with a native GPUI desktop client, headless DFIR CLI, 14 Sigma rules, process trees, defanged IOCs and a read-only, annotated MCP server.">
+<meta name="twitter:title" content="evtxlens — Windows Event Viewer Rebuilt in Rust for DFIR">
+<meta name="twitter:description" content="Sub-second .evtx triage: native Rust desktop client, headless DFIR CLI, 14 Sigma rules, process trees and defanged IOCs.">
 <meta name="twitter:image" content="https://www.shenouda.nl/evtxlens/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"evtxlens","alternateName":"evtxlens-ui","url":"https://www.shenouda.nl/evtxlens/","description":"Native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 bundled Sigma rules, process-tree reconstruction, defanged IOC export and a read-only, annotated MCP server.","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","inLanguage":"en","softwareVersion":"0.1.2","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":["https://github.com/joe-shenouda/evtxlens","https://m8ven.ai/mcp/joe-shenouda/evtxlens"],"author":{"@type":"Person","name":"Joseph Shenouda","url":"https://www.shenouda.nl/"},"publisher":{"@type":"Person","name":"Joseph Shenouda","url":"https://www.shenouda.nl/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "evtxlens", "alternateName": "evtxlens-ui", "url": "https://www.shenouda.nl/evtxlens/", "description": "evtxlens is a native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 Sigma rules, process trees and a read-only MCP server.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": "en", "softwareVersion": "0.1.2", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "sameAs": ["https://github.com/joe-shenouda/evtxlens", "https://m8ven.ai/mcp/joe-shenouda/evtxlens"], "author": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}, "publisher": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}}</script>
 <style>
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400;src:url(/cf-fonts/v/dm-sans/5.2.8/latin/wght/normal.woff2) format('woff2');font-display:swap;}
 :root{
@@ -252,7 +252,7 @@ cargo run --release -p evtx-ui -- .\Sysmon.evtx .\rules</div>
       <div class="card">
         <span class="tag">Sigma</span>
         <h3>14 bundled rules, honest matcher scope</h3>
-        <p>Audit log cleared, shadow copy deletion, LOLBin downloads, WMI spawns, suspicious service installs, scheduled tasks, local users, Run keys, LSASS dumps, NTDS/SAM extraction, failed RDP logons, service-manager shells and more. Supports exact, <code>|contains</code>, <code>|startswith</code>, <code>|endswith</code>, <code>|all</code> and <code>and not filter</code>.</p>
+        <p>Audit log cleared, shadow copy deletion, LOLBin downloads, WMI spawns, suspicious service installs, scheduled tasks, local users, Run keys, LSASS dumps, NTDS/SAM extraction, failed RDP logons, service-manager shells and more. Supports exact, <code>|contains</code>, <code>|startswith</code>, <code>|endswith</code>, <code>|all</code>, <code>|re</code> / <code>|re|all</code> regex modifiers, <code>1 of &lt;prefix&gt;*</code> / <code>all of &lt;prefix&gt;*</code> wildcard conditions and <code>and not filter</code>. The <code>query</code> command adds a <code>--severity</code> threshold filter.</p>
       </div>
       <div class="card">
         <span class="tag">Process trees</span>
@@ -288,7 +288,7 @@ cargo run --release -p evtx-ui -- .\Sysmon.evtx .\rules</div>
     <div class="section-head">
       <div class="kicker">Read-only MCP server</div>
       <h2>Six annotated tools for DFIR assistants.</h2>
-      <p>Run <code>evtxlens mcp --root &lt;case-directory&gt;</code> and point any stdio MCP client at it. Every tool declares <code>annotations.title</code> plus explicit JSON booleans: <code>readOnlyHint: true</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>. <code>initialize</code> returns read-only/offline instructions for hosts.</p>
+      <p>Run <code>evtxlens mcp --root &lt;case-directory&gt;</code> and point any stdio MCP client at it. Every tool declares <code>annotations.title</code> plus explicit JSON booleans: <code>readOnlyHint: true</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>. <code>initialize</code> returns read-only/offline instructions for hosts. A root <code>SKILL.md</code> registers the skill (<code>npx skills add joe-shenouda/evtxlens</code>), and <code>query_events</code> accepts the same <code>severity</code> threshold.</p>
     </div>
     <div class="table-wrap">
     <table>
@@ -402,6 +402,9 @@ evtxlens mcp --root .
   <div class="wrap">
     <div>&copy; 2026 Joseph Shenouda &middot; <a href="https://www.shenouda.nl/">www.shenouda.nl</a> &middot; <a href="https://github.com/joe-shenouda/evtxlens" target="_blank" rel="noopener">evtxlens on GitHub</a></div>
     <div><a href="https://www.shenouda.nl/evtxlens/">Project page</a> &middot; <a href="https://m8ven.ai/mcp/joe-shenouda/evtxlens" target="_blank" rel="noopener">M8ven</a> &middot; MIT License</div>
+  </div>
+  <div class="wrap" style="display:block;border-top:1px solid rgba(159,180,199,.22);margin-top:22px;padding-top:16px;line-height:1.9">
+    <p style="margin:0"><strong>Also published on shenouda.nl:</strong> <a style="display:inline" href="https://www.shenouda.nl/threat-actor/">Threat Actor Intelligence Platform</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/comparison/">CTI Directory &amp; Pricing Explorer</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cti-handbook/">Cyber Intel Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cyber-intel-en/">The Epic CTI Handbook</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/2025-breach-audit/">2025 Global Corporate Breach Audit</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/cybersecurity-essentials/">Cybersecurity Essentials, Master Edition</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/red-blue-purple-team/">Red Blue Purple Teaming Strategy</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/zen-osi-model/">The ZEN OSI Model</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/index.html">Cyber Consult</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/joe-shenouda-consult/">Insights &amp; Advisory</a> &middot; <a style="display:inline" href="https://www.shenouda.nl/projects/">All 174 projects</a></p>
   </div>
 </footer>
 </body>
