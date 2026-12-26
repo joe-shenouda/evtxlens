@@ -147,7 +147,7 @@ evtxlens mcp --root .
 | Command | Key flags | Output / exit code |
 | :--- | :--- | :--- |
 | `summary <path>` | `--json` | Parse latency, time window, severity counts, top Event IDs, providers, users. Exit 0. |
-| `query <path>` | `--preset all\|high\|sysmon\|logons\|process\|persistence`, `--event-id <u32>`, `--text <substring>`, `--limit <n>` (default 50), `--json` | Severity-first event list (CRITICAL → VERBOSE, newest first). Exit 0. |
+| `query <path>` | `--preset all\|high\|sysmon\|logons\|process\|persistence`, `--event-id <u32>`, `--text <substring>`, `--severity <critical|error|warning|info|verbose>`, `--limit <n>` (default 50), `--json` | Severity-first event list (CRITICAL → VERBOSE, newest first). Exit 0. |
 | `tree <path>` | `--json` | Indented process forest or JSON `ProcessNode[]`. Exit 0. |
 | `sigma <path>` | `--rules <dir>` (default `rules`), `--json` | Loaded rule count and Sigma hits. Exit **1 when hits are found**, 0 when clean, 2 on error. |
 | `iocs <path>` | `--raw` | JSON IOC export, defanged unless `--raw`. Exit 0. |
@@ -218,11 +218,11 @@ On real logs the pack produced immediate signal with low noise: the public 31.5 
 Supported in v0.1.2:
 
 - Field keys: any EventData key (case-insensitive), plus `EventID`, `Provider`, `Provider_Name`, and `Channel`.
-- Modifiers: `|contains`, `|startswith`, `|endswith`, `|all`; value lists are ORed by default and ANDed with `|all`.
-- Conditions: selection blocks named `filter*` are excluded when the condition contains `not filter` (for example `condition: selection and not filter`). Otherwise any non-filter selection block matching counts as a hit.
+- Modifiers: `|contains`, `|startswith`, `|endswith`, `|all`, plus `|re` and `|re|all` case-insensitive regex modifiers (malformed expressions never match); value lists are ORed by default and ANDed with `|all`.
+- Conditions: selection blocks named `filter*` are excluded when the condition contains `not filter` (for example `condition: selection and not filter`). Otherwise any non-filter selection block matching counts as a hit. Wildcard conditions `1 of <prefix>*` and `all of <prefix>*` are supported.
 - Matching is ASCII case-insensitive. Missing fields never match.
 
-Not yet implemented (see Roadmap): `|re`, full boolean expressions such as `1 of selection*`, selection lists as OR/AND groups, aggregation, and rule enrichment fields.
+Implemented in the unreleased branch: `|re` / `|re|all` regex modifiers and `1 of <prefix>*` / `all of <prefix>*` wildcard conditions. Not yet implemented (see Roadmap): selection lists as OR/AND groups, aggregation, and rule enrichment fields.
 
 Minimal rule example:
 
@@ -240,6 +240,8 @@ detection:
 ```
 
 ## MCP server
+
+Root `SKILL.md` ships as an Agent Skill manifest (`npx skills add joe-shenouda/evtxlens`), and the MCP `query_events` tool accepts the same optional `severity` threshold.
 
 `evtxlens mcp --root <case-dir>` speaks newline-delimited JSON-RPC 2.0 over stdio. It implements `initialize`, `notifications/initialized` (no response), `tools/list`, and `tools/call`. stdout carries **only** JSON-RPC frames; diagnostics go to stderr. A UTF-8 BOM on the first piped frame (Windows PowerShell) is tolerated.
 
