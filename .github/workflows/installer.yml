@@ -75,6 +75,7 @@ jobs:
           if (-not (Test-Path (Join-Path $dir 'evtxlens-ui.exe'))) { throw 'installed UI exe missing' }
           if (-not (Test-Path (Join-Path $dir 'evtxlens.exe'))) { throw 'installed CLI exe missing' }
           if (-not (Test-Path (Join-Path $dir 'rules\wmic_remote_xsl.yml'))) { throw 'installed rules folder missing' }
+          if (-not (Test-Path (Join-Path $dir 'README.md'))) { throw 'installed README missing' }
           & (Join-Path $dir 'evtxlens.exe') --version
           if ($LASTEXITCODE -ne 0) { throw "installed CLI --version exited $LASTEXITCODE" }
           $uninst = Join-Path $dir 'unins000.exe'

@@ -35,7 +35,7 @@ evtxlens opens `.evtx` evidence files strictly read-only and parses them with th
 
 ### Download for Windows (installer)
 
-Download the Windows installer evtxlens-setup-v0.2.0.exe from [Releases](https://github.com/joe-shenouda/evtxlens/releases/latest) and run it: it installs evtxlens-ui.exe, evtxlens.exe and the bundled rules/ folder, with Start Menu and optional desktop shortcuts. The evtxlens-...-windows-msvc.zip / .tar.gz archives remain available for portable use. Installers are unsigned while code-signing certificate secrets are not configured, so Windows SmartScreen may show an "Unknown publisher" warning; verify the SHA-256 against the release checksums. The installer is built from the tagged Windows release archive with Inno Setup.
+Download the Windows installer evtxlens-setup-v0.2.1.exe from [Releases](https://github.com/joe-shenouda/evtxlens/releases/latest) and run it: it installs evtxlens-ui.exe, evtxlens.exe and the bundled rules/ folder, with Start Menu and optional desktop shortcuts. The evtxlens-...-windows-msvc.zip / .tar.gz archives remain available for portable use. Installers are unsigned while code-signing certificate secrets are not configured, so Windows SmartScreen may show an "Unknown publisher" warning; verify the SHA-256 against the release checksums. The installer is built from the tagged Windows release archive with Inno Setup.
 
 ### Benchmarks at a glance (v0.1.1 binaries)
 
@@ -305,7 +305,7 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | ./target/release/evt
 
 ## Desktop client
 
-`evtxlens-ui [file.evtx] [rules-dir]` defaults to `Security.evtx` and `rules`.
+`evtxlens-ui [file.evtx] [rules-dir]` opens a file picker when started without arguments (or press `Ctrl+O` at any time); `Security.evtx` is loaded automatically only when present in the working directory or next to the exe. The rules directory falls back to `rules` next to the exe, so Start Menu launches find the installed Sigma rules.
 
 <p align="center">
   <img src="docs/screenshot-severities.png" alt="evtxlens-ui severity-coded timeline: ERROR rows in red, WARNING rows in amber, INFO rows in blue, with the EventData inspector" width="920">
