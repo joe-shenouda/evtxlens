@@ -30,7 +30,7 @@
 <meta name="twitter:title" content="evtxlens — Windows Event Viewer Rebuilt in Rust for DFIR">
 <meta name="twitter:description" content="Sub-second .evtx triage: native Rust desktop client, headless DFIR CLI, 14 Sigma rules, process trees and defanged IOCs.">
 <meta name="twitter:image" content="https://www.shenouda.nl/evtxlens/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "evtxlens", "alternateName": "evtxlens-ui", "url": "https://www.shenouda.nl/evtxlens/", "description": "evtxlens is a native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 Sigma rules, process trees and a read-only MCP server.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": "en", "softwareVersion": "0.1.2", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "sameAs": ["https://github.com/joe-shenouda/evtxlens", "https://m8ven.ai/mcp/joe-shenouda/evtxlens"], "author": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}, "publisher": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "evtxlens", "alternateName": "evtxlens-ui", "url": "https://www.shenouda.nl/evtxlens/", "description": "evtxlens is a native Rust + GPUI Windows Event Viewer with a headless DFIR CLI, 14 Sigma rules, process trees and a read-only MCP server.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": "en", "softwareVersion": "0.2.0", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "sameAs": ["https://github.com/joe-shenouda/evtxlens", "https://m8ven.ai/mcp/joe-shenouda/evtxlens"], "author": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}, "publisher": {"@type": "Person", "name": "Joseph Shenouda", "url": "https://www.shenouda.nl/"}}</script>
 <style>
 @font-face{font-family:'DM Sans';font-style:normal;font-weight:400;src:url(/cf-fonts/v/dm-sans/5.2.8/latin/wght/normal.woff2) format('woff2');font-display:swap;}
 :root{
@@ -168,7 +168,7 @@ footer a:hover{color:#fff}
           <span class="pill">Windows, macOS, Linux</span>
         </div>
         <div class="hero-actions" style="margin-top:20px">
-          <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.1.2</a>
+          <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.2.0</a>
           <a class="btn btn-ghost" href="https://github.com/joe-shenouda/evtxlens" target="_blank" rel="noopener">View on GitHub</a>
         </div>
         <p class="hero-note">Built and maintained by Joseph Shenouda. Source of record: github.com/joe-shenouda/evtxlens</p>
@@ -229,7 +229,7 @@ footer a:hover{color:#fff}
       </div>
       <div>
         <div class="codebox"><span class="c"># Windows release archive (ZIP + .tar.gz)</span>
-evtxlens-v0.1.2-x86_64-pc-windows-msvc.zip
+evtxlens-v0.2.0-x86_64-pc-windows-msvc.zip
 
 <span class="c"># launch the desktop client</span>
 evtxlens-ui.exe Sysmon.evtx rules
@@ -348,13 +348,13 @@ cargo run --release -p evtx-ui -- .\Sysmon.evtx .\rules</div>
         <div class="kicker">Quick start</div>
         <h2>Triage a case in under a minute.</h2>
         <ul class="checklist">
-          <li><span class="tick">&#10003;</span><span><strong>Download:</strong> grab the <code>v0.1.2</code> archive for Windows (<code>.zip</code> or <code>.tar.gz</code>), Linux or macOS from <a href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>. Every archive bundles both binaries and all 14 rules.</span></li>
+          <li><span class="tick">&#10003;</span><span><strong>Download:</strong> grab the <code>v0.2.0</code> archive for Windows (<code>.zip</code> or <code>.tar.gz</code>), Linux or macOS from <a href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>. Every archive bundles both binaries and all 14 rules.</span></li>
           <li><span class="tick">&#10003;</span><span><strong>Build from source:</strong> Rust stable; on Windows use an MSVC developer shell. Run <code>cargo build --release -p evtx-cli -p evtx-ui</code>.</span></li>
           <li><span class="tick">&#10003;</span><span><strong>Triage:</strong> start with <code>summary</code>, then <code>query</code>, <code>tree</code>, <code>sigma</code> and <code>iocs</code>. Add <code>--json</code> for scripts.</span></li>
           <li><span class="tick">&#10003;</span><span><strong>Assistants:</strong> point an MCP client at <code>evtxlens mcp --root &lt;case-dir&gt;</code>; every path stays inside the case directory.</span></li>
         </ul>
         <div class="hero-actions" style="margin-top:22px">
-          <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.1.2</a>
+          <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.2.0</a>
           <a class="btn btn-ghost" style="color:var(--navy);border-color:var(--line)" href="https://github.com/joe-shenouda/evtxlens#readme" target="_blank" rel="noopener">Read the README</a>
         </div>
       </div>
@@ -387,9 +387,9 @@ evtxlens mcp --root .
       <div class="kicker" style="color:var(--teal-2)">Forensic integrity</div>
       <h2>Read-only evidence. No cloud. No network calls.</h2>
       <p>evtxlens runs entirely on your machine. It opens <code>.evtx</code> files read-only, never executes extracted command lines, makes zero outbound network calls, and has no telemetry or account system. The MCP server writes only JSON-RPC responses to stdout and confines every requested path to <code>--root</code>; symlinks that resolve outside the root are rejected.</p>
-      <p>The source is MIT-licensed and listed on the <a href="https://m8ven.ai/mcp/joe-shenouda/evtxlens" target="_blank" rel="noopener">M8ven Trust Index</a>. Latest release: <a href="https://github.com/joe-shenouda/evtxlens/releases/tag/v0.1.2" target="_blank" rel="noopener">v0.1.2</a>.</p>
+      <p>The source is MIT-licensed and listed on the <a href="https://m8ven.ai/mcp/joe-shenouda/evtxlens" target="_blank" rel="noopener">M8ven Trust Index</a>. Latest release: <a href="https://github.com/joe-shenouda/evtxlens/releases/tag/v0.2.0" target="_blank" rel="noopener">v0.2.0</a>.</p>
       <div class="hero-actions" style="margin-bottom:0">
-        <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.1.2</a>
+        <a class="btn btn-primary" href="https://github.com/joe-shenouda/evtxlens/releases/latest" target="_blank" rel="noopener">Download v0.2.0</a>
         <a class="btn btn-ghost" href="https://github.com/joe-shenouda/evtxlens/blob/main/SECURITY.md" target="_blank" rel="noopener" style="color:#fff;border-color:rgba(255,255,255,.3)">Security &amp; threat model</a>
         <a class="btn btn-ghost" href="https://github.com/joe-shenouda/evtxlens" target="_blank" rel="noopener" style="color:#fff;border-color:rgba(255,255,255,.3)">GitHub repository</a>
       </div>
