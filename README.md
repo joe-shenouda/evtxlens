@@ -215,14 +215,14 @@ Rules live in `rules/` and are loaded recursively from `*.yml` / `*.yaml`. **14 
 
 On real logs the pack produced immediate signal with low noise: the public 31.5 MB Security sample yields a CRITICAL Audit Log Cleared and a MEDIUM Local Account Created hit; this PC's System log yields one HIGH service-install hit (`C:\WINDOWS\temp\cpuz154\cpuz154_x64.sys`); this PC's 20 MiB Security log yields 0 hits.
 
-Supported in v0.1.2:
+Supported in v0.2.0:
 
 - Field keys: any EventData key (case-insensitive), plus `EventID`, `Provider`, `Provider_Name`, and `Channel`.
 - Modifiers: `|contains`, `|startswith`, `|endswith`, `|all`, plus `|re` and `|re|all` case-insensitive regex modifiers (malformed expressions never match); value lists are ORed by default and ANDed with `|all`.
 - Conditions: selection blocks named `filter*` are excluded when the condition contains `not filter` (for example `condition: selection and not filter`). Otherwise any non-filter selection block matching counts as a hit. Wildcard conditions `1 of <prefix>*` and `all of <prefix>*` are supported.
 - Matching is ASCII case-insensitive. Missing fields never match.
 
-Implemented in the unreleased branch: `|re` / `|re|all` regex modifiers and `1 of <prefix>*` / `all of <prefix>*` wildcard conditions. Not yet implemented (see Roadmap): selection lists as OR/AND groups, aggregation, and rule enrichment fields.
+Included in v0.2.0: `|re` / `|re|all` regex modifiers and `1 of <prefix>*` / `all of <prefix>*` wildcard conditions. Not yet implemented (see Roadmap): selection lists as OR/AND groups, aggregation, and rule enrichment fields.
 
 Minimal rule example:
 
@@ -382,8 +382,8 @@ macOS GPUI checks run in a separate non-blocking `macos-gpui.yml` workflow (see 
 
 ## Roadmap
 
-1. **v0.2.0 — Streaming chunk-indexed loading**: mmap 64 KB EVTX chunks, decode only visible rows plus a background index, flat memory for 4 GB logs.
-2. **v0.3.0 — Full Sigma boolean engine + expanded rule pack**: `1 of selection*`, `|re`, complex conditions, and a larger curated Windows/Sysmon rule pack beyond the 14 rules shipped since v0.1.1.
+1. **v0.3.0 — Streaming chunk-indexed loading**: mmap 64 KB EVTX chunks, decode only visible rows plus a background index, flat memory for 4 GB logs.
+2. **v0.4.0 — Full Sigma boolean engine + expanded rule pack**: `1 of selection*`, `|re`, complex conditions, and a larger curated Windows/Sysmon rule pack beyond the 14 rules shipped since v0.1.1.
 3. **v0.4.0 — Interactive search, process-tree tab, export**: live search input, indented process-tree view, one-click IOC/timeline export from the UI.
 4. **v0.5.0 — Live local Windows channels + installers**: optional read-only tailing of `%SystemRoot%\System32\winevt\Logs\*.evtx` and signed release archives.
 
