@@ -33,6 +33,10 @@ evtxlens opens `.evtx` evidence files strictly read-only and parses them with th
 </p>
 <p align="center"><sub><b>CLI demo:</b> summary, query, tree, Sigma hits and defanged IOC export.</sub></p>
 
+### Download for Windows (installer)
+
+Download the Windows installer evtxlens-setup-v0.2.0.exe from [Releases](https://github.com/joe-shenouda/evtxlens/releases/latest) and run it: it installs evtxlens-ui.exe, evtxlens.exe and the bundled rules/ folder, with Start Menu and optional desktop shortcuts. The evtxlens-...-windows-msvc.zip / .tar.gz archives remain available for portable use. Installers are unsigned while code-signing certificate secrets are not configured, so Windows SmartScreen may show an "Unknown publisher" warning; verify the SHA-256 against the release checksums. The installer is built from the tagged Windows release archive with Inno Setup.
+
 ### Benchmarks at a glance (v0.1.1 binaries)
 
 | Log | evtxlens CLI | Windows Event Viewer | Speed-up |
