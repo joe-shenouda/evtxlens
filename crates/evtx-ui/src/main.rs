@@ -3,12 +3,15 @@ use evtx_core::model::{EventRecord, PresetFilter, Severity, SigmaHit};
 use evtx_core::reader::load_evtx_file;
 use evtx_core::sigma::{load_sigma_rules_dir, run_sigma_rules};
 use gpui::{
-    actions, div, prelude::*, px, rgb, size, App, Bounds, Context, KeyBinding, SharedString,
-    TitlebarOptions, Window, WindowBounds, WindowOptions,
+    actions, div, prelude::*, px, rgb, size, App, Bounds, Context, KeyBinding, PathPromptOptions,
+    SharedString, TitlebarOptions, Window, WindowBounds, WindowOptions,
 };
 use std::path::PathBuf;
 
-actions!(evtxlens, [NextRow, PrevRow, PageDown, PageUp, Quit]);
+actions!(
+    evtxlens,
+    [NextRow, PrevRow, PageDown, PageUp, OpenFile, Quit]
+);
 
 const PRESETS: &[PresetFilter] = &[
     PresetFilter::All,
@@ -23,6 +26,7 @@ const ROW_HEIGHT_BUDGET: f32 = 34.0;
 
 struct EvtxLensApp {
     file_path: PathBuf,
+    rules_dir: PathBuf,
     events: Vec<EventRecord>,
     sigma_hits: Vec<SigmaHit>,
     parse_ms: u64,
@@ -34,24 +38,42 @@ struct EvtxLensApp {
 }
 
 impl EvtxLensApp {
-    fn new(file_path: PathBuf, rules_dir: PathBuf, cx: &mut Context<Self>) -> Self {
-        let app = Self {
-            file_path: file_path.clone(),
+    fn new(file_path: Option<PathBuf>, rules_dir: PathBuf, cx: &mut Context<Self>) -> Self {
+        let mut app = Self {
+            file_path: file_path.clone().unwrap_or_default(),
+            rules_dir,
             events: Vec::new(),
             sigma_hits: Vec::new(),
             parse_ms: 0,
-            is_loading: true,
+            is_loading: file_path.is_some(),
             error: None,
             preset: PresetFilter::All,
             selected: 0,
             scroll_offset: 0,
         };
+        if let Some(path) = file_path {
+            app.start_load(path, cx);
+        }
+        app
+    }
+
+    fn start_load(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.file_path = path.clone();
+        self.events.clear();
+        self.sigma_hits.clear();
+        self.parse_ms = 0;
+        self.selected = 0;
+        self.scroll_offset = 0;
+        self.is_loading = true;
+        self.error = None;
+        let rules_dir = self.rules_dir.clone();
+        cx.notify();
 
         cx.spawn(async move |this, cx| {
             let loaded = cx
                 .background_executor()
                 .spawn(async move {
-                    let (evs, ms) = load_evtx_file(&file_path, None)?;
+                    let (evs, ms) = load_evtx_file(&path, None)?;
                     let rules = load_sigma_rules_dir(&rules_dir).unwrap_or_default();
                     let hits = run_sigma_rules(&evs, &rules);
                     anyhow::Ok((evs, hits, ms))
@@ -65,6 +87,7 @@ impl EvtxLensApp {
                         state.events = evs;
                         state.sigma_hits = hits;
                         state.parse_ms = ms;
+                        state.error = None;
                     }
                     Err(e) => state.error = Some(format!("{e:#}")),
                 }
@@ -72,8 +95,26 @@ impl EvtxLensApp {
             });
         })
         .detach();
+    }
 
-        app
+    fn open_file_dialog(&mut self, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Select an EVTX file".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let result = receiver.await;
+            let _ = this.update(cx, |state, cx| {
+                if let Ok(Ok(Some(paths))) = result {
+                    if let Some(path) = paths.into_iter().next() {
+                        state.start_load(path, cx);
+                    }
+                }
+            });
+        })
+        .detach();
     }
 
     fn viewport_rows(window: &Window) -> usize {
@@ -142,6 +183,7 @@ impl Render for EvtxLensApp {
         }
 
         let current_ev = filtered.get(self.selected).copied().cloned();
+        let no_file = self.file_path.as_os_str().is_empty();
 
         let sidebar = div()
             .w(px(230.0))
@@ -192,7 +234,19 @@ impl Render for EvtxLensApp {
                         0xf85149
                     }))
                     .child(format!("Sigma Hits: {}", self.sigma_hits.len())),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(0x8b949e))
+                    .child("Ctrl+O opens another .evtx file. Evidence is read-only."),
             );
+
+        let title_text = if no_file {
+            "evtxlens — open an .evtx file".to_string()
+        } else {
+            format!("evtxlens — {}", self.file_path.display())
+        };
 
         let top_bar = div()
             .h(px(46.0))
@@ -202,7 +256,7 @@ impl Render for EvtxLensApp {
             .border_color(rgb(0x30363d))
             .flex()
             .items_center()
-            .justify_between()
+            .gap_3()
             .child(
                 div()
                     .flex_1()
@@ -210,16 +264,33 @@ impl Render for EvtxLensApp {
                     .truncate()
                     .text_sm()
                     .text_color(rgb(0xe6edf3))
-                    .child(format!("evtxlens — {}", self.file_path.display())),
+                    .child(title_text),
+            )
+            .child(
+                div()
+                    .id("open-file-btn")
+                    .flex_shrink_0()
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .bg(rgb(0x21262d))
+                    .border_1()
+                    .border_color(rgb(0x30363d))
+                    .text_xs()
+                    .text_color(rgb(0xe6edf3))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| this.open_file_dialog(cx)))
+                    .child("Open .evtx (Ctrl+O)"),
             )
             .child(
                 div()
                     .flex_shrink_0()
-                    .pl_3()
                     .text_xs()
                     .text_color(rgb(0x8b949e))
                     .child(if self.is_loading {
                         "Parsing EVTX chunks across CPU cores...".to_string()
+                    } else if no_file {
+                        "No file open".to_string()
                     } else {
                         format!(
                             "{} / {} events | Parsed in {} ms | Up/Down/PgUp/PgDn",
@@ -231,11 +302,62 @@ impl Render for EvtxLensApp {
             );
 
         let rows_end = (self.scroll_offset + viewport_rows).min(total_filtered);
-        let table_pane = if let Some(err) = &self.error {
+        let table_pane = if no_file {
             div()
+                .flex_1()
+                .min_w(px(0.0))
+                .min_h(px(0.0))
+                .p_8()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    div()
+                        .text_xl()
+                        .text_color(rgb(0xe6edf3))
+                        .child("Open a Windows Event Log (.evtx) to begin"),
+                )
+                .child(
+                    div()
+                        .max_w(px(640.0))
+                        .text_sm()
+                        .text_color(rgb(0x8b949e))
+                        .child("evtxlens parses .evtx evidence read-only, applies the bundled Sigma rules and builds process trees. Pick a log such as Security.evtx or Sysmon.evtx; nothing leaves your machine."),
+                )
+                .child(
+                    div()
+                        .id("open-file-welcome-btn")
+                        .w(px(180.0))
+                        .px_4()
+                        .py_2()
+                        .rounded_md()
+                        .bg(rgb(0x238636))
+                        .text_sm()
+                        .text_color(rgb(0xffffff))
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| this.open_file_dialog(cx)))
+                        .child("Open .evtx file..."),
+                )
+        } else if let Some(err) = &self.error {
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
                 .p_4()
-                .text_color(rgb(0xf85149))
-                .child(SharedString::from(err.clone()))
+                .gap_3()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(0xf85149))
+                        .child(SharedString::from(err.clone())),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(0x8b949e))
+                        .child("That file could not be read as an EVTX log. Choose another .evtx file with Ctrl+O or the button above."),
+                )
         } else {
             div()
                 .flex_1()
@@ -355,7 +477,11 @@ impl Render for EvtxLensApp {
                 .border_color(rgb(0x30363d))
                 .text_xs()
                 .text_color(rgb(0x8b949e))
-                .child("No matching events.")
+                .child(if no_file {
+                    "Open a file to inspect its events."
+                } else {
+                    "No matching events."
+                })
         };
 
         div()
@@ -378,6 +504,7 @@ impl Render for EvtxLensApp {
                 this.selected = this.selected.saturating_sub(Self::viewport_rows(window));
                 cx.notify();
             }))
+            .on_action(cx.listener(|this, _: &OpenFile, _, cx| this.open_file_dialog(cx)))
             .on_action(|_: &Quit, _, cx| cx.quit())
             .child(sidebar)
             .child(
@@ -395,15 +522,47 @@ impl Render for EvtxLensApp {
     }
 }
 
+fn resolve_file_arg() -> Option<PathBuf> {
+    if let Some(arg) = std::env::args().nth(1) {
+        return Some(PathBuf::from(arg));
+    }
+    let cwd_candidate = PathBuf::from("Security.evtx");
+    if cwd_candidate.is_file() {
+        return Some(cwd_candidate);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidate = dir.join("Security.evtx");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn resolve_rules_dir() -> PathBuf {
+    if let Some(arg) = std::env::args().nth(2) {
+        return PathBuf::from(arg);
+    }
+    let cwd_rules = PathBuf::from("rules");
+    if cwd_rules.is_dir() {
+        return cwd_rules;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidate = dir.join("rules");
+            if candidate.is_dir() {
+                return candidate;
+            }
+        }
+    }
+    cwd_rules
+}
+
 fn main() {
-    let file_path = std::env::args()
-        .nth(1)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("Security.evtx"));
-    let rules_dir = std::env::args()
-        .nth(2)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("rules"));
+    let file_path = resolve_file_arg();
+    let rules_dir = resolve_rules_dir();
 
     gpui_platform::application().run(move |cx: &mut App| {
         cx.bind_keys([
@@ -411,6 +570,8 @@ fn main() {
             KeyBinding::new("up", PrevRow, None),
             KeyBinding::new("pagedown", PageDown, None),
             KeyBinding::new("pageup", PageUp, None),
+            KeyBinding::new("cmd-o", OpenFile, None),
+            KeyBinding::new("ctrl-o", OpenFile, None),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("ctrl-q", Quit, None),
         ]);
